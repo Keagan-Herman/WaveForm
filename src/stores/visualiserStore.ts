@@ -57,6 +57,7 @@ export const VISUAL_LAYERS = [
   'Attractor',
   'Tree',
   'Landscape',
+  'Skyline',
 ] as const
 export type VisualLayer = (typeof VISUAL_LAYERS)[number]
 
@@ -76,6 +77,7 @@ export type LayerKey =
   | 'attractor'
   | 'songTree'
   | 'songLandscape'
+  | 'songSkyline'
 
 const LAYER_OPACITY_FIELD = {
   orb: 'orbOpacity',
@@ -92,6 +94,7 @@ const LAYER_OPACITY_FIELD = {
   attractor: 'attractorOpacity',
   songTree: 'songTreeOpacity',
   songLandscape: 'songLandscapeOpacity',
+  songSkyline: 'songSkylineOpacity',
 } as const satisfies Record<LayerKey, string>
 type LayerOpacityField = (typeof LAYER_OPACITY_FIELD)[LayerKey]
 export type QualityLevel = 'Low' | 'Medium' | 'Epic'
@@ -162,6 +165,7 @@ interface VisualiserStore {
   attractorOpacity: number
   songTreeOpacity: number
   songLandscapeOpacity: number
+  songSkylineOpacity: number
 
   // Post-Processing
   bloomEnabled: boolean
@@ -262,6 +266,7 @@ export const useVisualiserStore = create<VisualiserStore>()(
         attractorOpacity: 0,
         songTreeOpacity: 0,
         songLandscapeOpacity: 0,
+        songSkylineOpacity: 0,
 
         bloomEnabled: true,
         bloomIntensity: 1.5,
