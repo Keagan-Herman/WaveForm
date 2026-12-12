@@ -9,7 +9,10 @@ import {
   Noise,
   DepthOfField,
   GodRays,
+  SMAA,
+  ToneMapping,
 } from '@react-three/postprocessing'
+import { SMAAPreset, ToneMappingMode } from 'postprocessing'
 import { Environment } from '@react-three/drei'
 import { motion, AnimatePresence, useReducedMotion, useAnimate } from 'framer-motion'
 import { useVisualiserStore } from '@/stores/visualiserStore'
@@ -36,6 +39,11 @@ import { useShareableURL } from '@/hooks/useShareableURL'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 import { getTrackCover, getTrackArtist, isDeezerTrack } from '@/types/track'
 import type { DeezerTrack } from '@/types/track'
+
+/** Linear HDR luminance a pixel needs before it blooms. */
+const BLOOM_THRESHOLD = 0.9
+/** How fast the beat pulse behind chromatic aberration fades, in seconds. */
+const BEAT_PULSE_DECAY_S = 0.12
 
 interface FullscreenOverlayProps {
   accent: AlbumColour
@@ -77,17 +85,28 @@ function FullscreenScene({
   const multisamplingEnabled = useVisualiserStore(state => state.multisamplingEnabled)
 
   const chromaOffset = useRef(new THREE.Vector2())
+  // 1 on a beat, decaying to 0, so chromatic aberration pulses with the music instead of
+  // sitting on every frame like a filter
+  const beatPulse = useRef(0)
 
   const bloomRef = useRef<{ intensity: number } | null>(null)
   const chromaRef = useRef<{ offset: THREE.Vector2 } | null>(null)
 
-  useFrame(() => {
-    const { bassPower, bloomIntensity: liveBloomIntensity } = useVisualiserStore.getState()
+  useFrame((_, delta) => {
+    const {
+      bassPower,
+      beat,
+      beatConfidence,
+      bloomIntensity: liveBloomIntensity,
+    } = useVisualiserStore.getState()
     if (bloomRef.current) {
       bloomRef.current.intensity = liveBloomIntensity * (1 + bassPower * 0.5)
     }
+    beatPulse.current *= Math.exp(-delta / BEAT_PULSE_DECAY_S)
+    if (beat) beatPulse.current = Math.max(beatPulse.current, 0.4 + beatConfidence * 0.6)
     if (chromaRef.current) {
-      chromaRef.current.offset.set(0.002 * bassPower, 0.002 * bassPower)
+      const offset = 0.0035 * beatPulse.current
+      chromaRef.current.offset.set(offset, offset)
     }
   })
 
@@ -145,10 +164,9 @@ function FullscreenScene({
       {showAlbumGravity && albumLayout.map(album => <AlbumMesh key={album.albumId} {...album} />)}
 
       {quality !== 'Low' && (
-        <EffectComposer
-          multisampling={multisamplingEnabled && quality === 'Epic' ? 4 : 0}
-          frameBufferType={THREE.HalfFloatType}
-        >
+        // MSAA is off: on half-float targets it was the most expensive thing on Epic. SMAA
+        // below does the anti-aliasing for a fraction of the cost.
+        <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
           {([] as React.ReactElement[]).concat(
             bloomEnabled
               ? [
@@ -157,7 +175,13 @@ function FullscreenScene({
                       // @ts-expect-error @react-three/postprocessing types ref typing mismatch
                       ref={bloomRef}
                       key="bloom"
-                      luminanceThreshold={0.1}
+                      // Only true highlights glow: orb rim and core, embers, terrain peaks.
+                      // Those shaders already output values above 1 in the half-float buffer.
+                      // At the old threshold of 0.1 almost everything bloomed and washed out.
+                      luminanceThreshold={BLOOM_THRESHOLD}
+                      luminanceSmoothing={0.25}
+                      mipmapBlur
+                      radius={0.75}
                       intensity={bloomIntensity}
                     />
                   ) as React.ReactElement,
@@ -191,10 +215,6 @@ function FullscreenScene({
                   ) as React.ReactElement,
                 ]
               : [],
-            vignetteEnabled
-              ? [<Vignette key="vignette" eskil={false} offset={0.5} darkness={0.5} />]
-              : [],
-            filmGrainEnabled ? [<Noise key="noise" opacity={0.05} />] : [],
             dofEnabled
               ? [
                   <DepthOfField
@@ -203,6 +223,24 @@ function FullscreenScene({
                     focalLength={0.02}
                     bokehScale={2}
                     height={480}
+                  />,
+                ]
+              : [],
+            // HDR to screen range. Before this there was no tone mapping at all, so bright
+            // areas clipped to flat white. AgX keeps saturated highlights coloured.
+            [<ToneMapping key="tonemap" mode={ToneMappingMode.AGX} />],
+            // Vignette and grain are display-space effects, so they come after tone mapping.
+            // They share the tone mapping pass.
+            vignetteEnabled
+              ? [<Vignette key="vignette" eskil={false} offset={0.5} darkness={0.5} />]
+              : [],
+            filmGrainEnabled ? [<Noise key="noise" opacity={0.03} />] : [],
+            // On tone-mapped colours, as SMAA expects. Grain at 0.03 is under its edge threshold.
+            multisamplingEnabled
+              ? [
+                  <SMAA
+                    key="smaa"
+                    preset={quality === 'Epic' ? SMAAPreset.HIGH : SMAAPreset.MEDIUM}
                   />,
                 ]
               : [],
@@ -362,6 +400,8 @@ export function FullscreenOverlay({ accent, tracks }: FullscreenOverlayProps) {
                   stencil: false,
                   antialias: false,
                   powerPreference: 'high-performance',
+                  // Used on Low, where there is no effect chain. Matches its tone mapping.
+                  toneMapping: THREE.AgXToneMapping,
                 }}
               >
                 <FullscreenScene

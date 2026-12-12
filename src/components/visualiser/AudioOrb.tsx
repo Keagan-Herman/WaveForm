@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useVisualiserStore } from '@/stores/visualiserStore'
 import { SIMPLEX_NOISE_3D } from '@/utils/shaders'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
+import { brightnessShift } from '@/lib/palette'
 
 // Configuration constants
 const CONFIG = {
@@ -147,6 +148,9 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
   const smoothedBass = useRef(0)
   const smoothedRotation = useRef({ y: 0, z: 0 })
   const colorRef = useRef(new THREE.Color())
+  // Glow colour drifts from the accent toward the cover's second colour as the music brightens
+  const accentBase = useMemo(() => new THREE.Color(accent.palette.accent), [accent.palette.accent])
+  const accentShift = useMemo(() => new THREE.Color(accent.swatches[1]), [accent.swatches])
 
   const uniforms = useMemo(
     () => ({
@@ -180,6 +184,7 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
       midPower,
       treblePower,
       spectralFlux,
+      spectralCentroid,
       orbOpacity,
     } = useVisualiserStore.getState()
     const time = state.clock.elapsedTime
@@ -218,6 +223,11 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
       coreMaterialRef.current.uniforms.uTreble.value = treblePower
       coreMaterialRef.current.uniforms.uSpectralFlux.value = spectralFlux
       coreMaterialRef.current.uniforms.uOpacity.value = orbOpacity * 0.8
+      coreMaterialRef.current.uniforms.uAccent.value.lerpColors(
+        accentBase,
+        accentShift,
+        brightnessShift(spectralCentroid)
+      )
     }
 
     // Opacity is read with getState() above, not subscribed to, so fades don't re-render

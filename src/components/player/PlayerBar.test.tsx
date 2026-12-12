@@ -31,6 +31,7 @@ const mockAccent = {
     textDim: 'rgba(255,255,255,0.5)',
     border: 'rgba(29, 185, 84, 0.2)',
   },
+  swatches: ['#3fd06e', '#5aa7e0'],
 }
 
 describe('PlayerBar', () => {

@@ -59,6 +59,24 @@ describe('AudioFeatures', () => {
   })
 })
 
+describe('brightness (spectral centroid)', () => {
+  it('is low for a bass tone and high for a treble tone', () => {
+    const low = settle(new AudioFeatures(), spectrumWith(80, 120, -30)).spectralCentroid
+    const high = settle(new AudioFeatures(), spectrumWith(6000, 9000, -30)).spectralCentroid
+    expect(low).toBeLessThan(0.3)
+    expect(high).toBeGreaterThan(0.7)
+  })
+
+  it('holds its value through silence', () => {
+    const features = new AudioFeatures()
+    const bright = settle(features, spectrumWith(6000, 9000, -30)).spectralCentroid
+    const silent = new Float32Array(BINS).fill(-100)
+    let out = features.update(silent, SAMPLE_RATE, 2000)
+    for (let t = 1; t < 60; t++) out = features.update(silent, SAMPLE_RATE, 2000 + (t * 1000) / 60)
+    expect(out.spectralCentroid).toBeCloseTo(bright, 3)
+  })
+})
+
 describe('display bands', () => {
   it('gives the bass (under 250 Hz) about a fifth of 128 bars', () => {
     const edges = kneeLogEdges(128, 30, 16000, SAMPLE_RATE, BINS)

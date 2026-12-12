@@ -25,6 +25,7 @@
 
 import { useState, useEffect } from 'react'
 import tinycolor from 'tinycolor2'
+import { extractSwatches, glowSwatches } from '@/lib/palette'
 
 export interface AlbumColour {
   h: number
@@ -41,6 +42,12 @@ export interface AlbumColour {
     textDim: string
     border: string
   }
+  /**
+   * Cover colours for the 3D scene, tuned to read as light (OKLCH lightness 0.62 to 0.82).
+   * [0] is the accent; the rest are the cover's other main colours, most prominent first.
+   * Always at least two entries. Visuals shift from [0] toward [1] as the music gets brighter.
+   */
+  swatches: string[]
 }
 
 const DEBUG_LOG = false
@@ -49,7 +56,13 @@ const DEBUG_LOG = false
 const ERROR_HEX = '#7082a0'
 const ERROR_COLOUR: AlbumColour = generatePaletteFromHex(ERROR_HEX, 220, 15, 52)
 
-function generatePaletteFromHex(hex: string, h: number, s: number, l: number): AlbumColour {
+function generatePaletteFromHex(
+  hex: string,
+  h: number,
+  s: number,
+  l: number,
+  coverSwatches: string[] = []
+): AlbumColour {
   // Create a dark, moody background based on the dominant color
   // We want it very dark, but slightly tinted.
   // FIX: For white/light albums, darkening by a fixed % still leaves it too bright.
@@ -91,6 +104,7 @@ function generatePaletteFromHex(hex: string, h: number, s: number, l: number): A
     s,
     l,
     hex,
+    swatches: glowSwatches(accent, coverSwatches, secondary),
     palette: {
       background,
       surface,
@@ -234,6 +248,7 @@ export function useAlbumColour(imageUrl: string | null): AlbumColour {
           avgSaturation: avgSaturation.toFixed(1),
           dominantHue,
           hueConfidence: hueConfidence.toFixed(2),
+          swatches: extractSwatches(data),
         })
       }
 
@@ -282,7 +297,7 @@ export function useAlbumColour(imageUrl: string | null): AlbumColour {
       }
 
       const hex = hslToHex(finalH, finalS, finalL)
-      const result = generatePaletteFromHex(hex, finalH, finalS, finalL)
+      const result = generatePaletteFromHex(hex, finalH, finalS, finalL, extractSwatches(data))
 
       if (DEBUG_LOG) {
         console.log('[AlbumColour] result →', result)

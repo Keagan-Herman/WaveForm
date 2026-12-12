@@ -5,6 +5,7 @@ import { audioEngine } from '@/audio/AudioEngine'
 import { useVisualiserStore } from '@/stores/visualiserStore'
 import { SIMPLEX_NOISE_3D } from '@/utils/shaders'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
+import { brightnessShift } from '@/lib/palette'
 
 const CONFIG = {
   GEOMETRY: {
@@ -173,12 +174,17 @@ export function AudioTerrain({ accent }: { accent: AlbumColour }) {
     }
   }, [])
 
+  // Glow colour drifts from the accent toward the cover's second colour as the music brightens
+  const accentBase = useMemo(() => new THREE.Color(accent.palette.accent), [accent.palette.accent])
+  const accentShift = useMemo(() => new THREE.Color(accent.swatches[1]), [accent.swatches])
+
   useFrame(state => {
     const { clock } = state
     const data = audioEngine.getFrequencyData()
     const visualState = useVisualiserStore.getState()
     // Opacity is read here, not subscribed to, so fades don't re-render the terrain
-    const { bassPower, beat, beatConfidence, midPower, terrainOpacity } = visualState
+    const { bassPower, beat, beatConfidence, midPower, terrainOpacity, spectralCentroid } =
+      visualState
 
     if (plateMatRef.current) plateMatRef.current.opacity = terrainOpacity * 0.5
 
@@ -198,6 +204,11 @@ export function AudioTerrain({ accent }: { accent: AlbumColour }) {
         : materialRef.current.uniforms.uBeat.value * 0.95
       materialRef.current.uniforms.uBeatTime.value = lastBeatTime.current
       materialRef.current.uniforms.uOpacity.value = terrainOpacity
+      materialRef.current.uniforms.uAccent.value.lerpColors(
+        accentBase,
+        accentShift,
+        brightnessShift(spectralCentroid)
+      )
     }
   })
 

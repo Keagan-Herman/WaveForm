@@ -238,10 +238,10 @@ export function VisualSettings() {
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
                   <span style={{ ...styles.fxLabel, opacity: multisamplingEnabled ? 1 : 0.5 }}>
-                    MSAA
+                    Anti-aliasing
                   </span>
                   <span style={{ fontSize: '0.65rem', opacity: 0.5, letterSpacing: '0.08em' }}>
-                    Epic only · GPU intensive
+                    SMAA · Medium and Epic · light on the GPU
                   </span>
                 </div>
                 <div
