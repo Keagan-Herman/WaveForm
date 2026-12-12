@@ -1,13 +1,13 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { useVisualiserStore } from '@/stores/visualiserStore'
 
 interface ButterchurnTextureProps {
   canvas: HTMLCanvasElement
-  opacity?: number
 }
 
-export function ButterchurnTexture({ canvas, opacity = 1 }: ButterchurnTextureProps) {
+export function ButterchurnTexture({ canvas }: ButterchurnTextureProps) {
   const textureRef = useRef<THREE.CanvasTexture | null>(null)
   const materialRef = useRef<THREE.MeshBasicMaterial>(null)
 
@@ -16,19 +16,15 @@ export function ButterchurnTexture({ canvas, opacity = 1 }: ButterchurnTexturePr
       textureRef.current.needsUpdate = true
     }
     if (materialRef.current) {
-      materialRef.current.opacity = opacity
+      // Read imperatively: a subscription here would re-render on every fade frame
+      materialRef.current.opacity = useVisualiserStore.getState().presetsOpacity
     }
   })
 
   return (
     <mesh position={[0, 0, -5]} scale={[25, 25, 1]}>
       <planeGeometry />
-      <meshBasicMaterial
-        ref={materialRef}
-        transparent
-        depthTest={false}
-        opacity={opacity}
-      >
+      <meshBasicMaterial ref={materialRef} transparent depthTest={false} opacity={0}>
         <canvasTexture
           ref={textureRef}
           attach="map"

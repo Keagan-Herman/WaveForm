@@ -123,7 +123,7 @@ const fragmentShader = `
 
 export function AudioTerrain({ accent }: { accent: AlbumColour }) {
   const materialRef = useRef<THREE.ShaderMaterial>(null)
-  const terrainOpacity = useVisualiserStore(state => state.terrainOpacity)
+  const plateMatRef = useRef<THREE.MeshStandardMaterial>(null)
   const quality = useVisualiserStore(state => state.quality)
 
   const qualityInt = useMemo(() => {
@@ -177,7 +177,10 @@ export function AudioTerrain({ accent }: { accent: AlbumColour }) {
     const { clock } = state
     const data = audioEngine.getFrequencyData()
     const visualState = useVisualiserStore.getState()
-    const { bassPower, beat, beatConfidence, midPower } = visualState
+    // Opacity is read here, not subscribed to, so fades don't re-render the terrain
+    const { bassPower, beat, beatConfidence, midPower, terrainOpacity } = visualState
+
+    if (plateMatRef.current) plateMatRef.current.opacity = terrainOpacity * 0.5
 
     if (beat) {
       lastBeatTime.current = clock.elapsedTime
@@ -221,11 +224,12 @@ export function AudioTerrain({ accent }: { accent: AlbumColour }) {
       <mesh position={[0, 0, -0.1]} receiveShadow>
         <planeGeometry args={[100, 100]} />
         <meshStandardMaterial
+          ref={plateMatRef}
           color={accent.palette.background}
           metalness={0.9}
           roughness={0.1}
           transparent
-          opacity={terrainOpacity * 0.5}
+          opacity={0}
         />
       </mesh>
     </group>

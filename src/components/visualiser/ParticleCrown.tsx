@@ -25,7 +25,6 @@ function sampleNoise(
 
 export function ParticleCrown({ accent }: { accent: AlbumColour }) {
   const quality = useVisualiserStore(state => state.quality)
-  const opacity = useVisualiserStore(state => state.particlesOpacity)
   const poolSize = quality === 'Low' ? POOL_SIZE_LOW : POOL_SIZE
 
   // Particle state — parallel typed arrays, allocated once at max pool size
@@ -66,9 +65,12 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
 
   useFrame((_, delta) => {
     const mesh = meshRef.current
+    const { beat, beatConfidence, bassPower, midPower, treblePower, particlesOpacity } =
+      useVisualiserStore.getState()
+    // Read imperatively: subscribing to the opacity re-rendered this component every fade frame
+    const opacity = particlesOpacity
     if (!mesh || opacity <= 0) return
 
-    const { beat, beatConfidence, bassPower, midPower, treblePower } = useVisualiserStore.getState()
     const dt = Math.min(delta, 0.05)
 
     // --- Spawn: beat burst (rising edge only) ---

@@ -135,7 +135,7 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
     [ref]
   )
 
-  const orbOpacity = useVisualiserStore(state => state.orbOpacity)
+  const glowMatRef = useRef<THREE.MeshBasicMaterial>(null)
   const quality = useVisualiserStore(state => state.quality)
 
   const qualityInt = useMemo(() => {
@@ -172,8 +172,16 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
   }, [accent.palette.primary, accent.palette.accent, qualityInt])
 
   useFrame(state => {
-    const { bassPower, bpm, beat, beatConfidence, midPower, treblePower, spectralFlux } =
-      useVisualiserStore.getState()
+    const {
+      bassPower,
+      bpm,
+      beat,
+      beatConfidence,
+      midPower,
+      treblePower,
+      spectralFlux,
+      orbOpacity,
+    } = useVisualiserStore.getState()
     const time = state.clock.elapsedTime
 
     smoothedBass.current += (bassPower - smoothedBass.current) * CONFIG.ANIMATION.BASS_SMOOTHING
@@ -211,6 +219,9 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
       coreMaterialRef.current.uniforms.uSpectralFlux.value = spectralFlux
       coreMaterialRef.current.uniforms.uOpacity.value = orbOpacity * 0.8
     }
+
+    // Opacity is read with getState() above, not subscribed to, so fades don't re-render
+    if (glowMatRef.current) glowMatRef.current.opacity = orbOpacity * 0.2
 
     if (pointsMatRef.current) {
       pointsMatRef.current.opacity = orbOpacity * (0.1 + smoothedBass.current * 0.6)
@@ -263,9 +274,10 @@ export const AudioOrb = forwardRef<THREE.Mesh, { accent: AlbumColour }>(({ accen
           ]}
         />
         <meshBasicMaterial
+          ref={glowMatRef}
           color={accent.palette.accent}
           transparent
-          opacity={orbOpacity * 0.2}
+          opacity={0}
           blending={THREE.AdditiveBlending}
         />
       </mesh>

@@ -79,14 +79,14 @@ export function useSceneManager() {
     return () => clearInterval(interval)
   }, [autoCycle, cycleVisualLayer])
 
-  // Update targets when visualLayer changes
+  // Fade loop. It only runs while some layer is still moving toward its target, then stops,
+  // so a settled scene costs nothing per frame. A scene change starts it again.
+  const frameIdRef = useRef<number | null>(null)
+
   useEffect(() => {
     targetOpacities.current = SCENE_CONFIGS[visualLayer]
-  }, [visualLayer])
+    if (frameIdRef.current !== null) return
 
-  // Smooth blending loop
-  useEffect(() => {
-    let frameId: number
     let lastTime = performance.now()
 
     const update = (now: number) => {
@@ -110,12 +110,24 @@ export function useSceneManager() {
         hasChanges = true
       }
 
-      if (hasChanges) setAllLayerOpacities(updates)
+      if (!hasChanges) {
+        frameIdRef.current = null
+        return
+      }
 
-      frameId = requestAnimationFrame(update)
+      setAllLayerOpacities(updates)
+      frameIdRef.current = requestAnimationFrame(update)
     }
 
-    frameId = requestAnimationFrame(update)
-    return () => cancelAnimationFrame(frameId)
-  }, [setAllLayerOpacities])
+    frameIdRef.current = requestAnimationFrame(update)
+  }, [visualLayer, setAllLayerOpacities])
+
+  // Stop any running fade on unmount
+  useEffect(
+    () => () => {
+      if (frameIdRef.current !== null) cancelAnimationFrame(frameIdRef.current)
+      frameIdRef.current = null
+    },
+    []
+  )
 }
