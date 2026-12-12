@@ -21,7 +21,7 @@ const RESET_GAP_S = 1
 
 export class SpectrumHistory {
   /** bars × rows values (0–255); row r starts at r * bars. */
-  readonly data: Uint8Array
+  readonly data: Uint8Array<ArrayBuffer>
   /** Row that holds the newest spectrum. */
   head = 0
   /** Rows written since the last reset. */

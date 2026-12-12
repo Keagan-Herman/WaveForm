@@ -4,12 +4,7 @@ import * as THREE from 'three'
 import { useVisualiserStore, type QualityLevel } from '@/stores/visualiserStore'
 import { brightnessShift } from '@/lib/palette'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
-import {
-  HISTORY_GLSL,
-  HISTORY_ROWS,
-  advanceHistory,
-  historyUniforms,
-} from './spectrumHistoryTexture'
+import { HISTORY_GLSL, advanceHistory, historyUniforms } from './spectrumHistoryTexture'
 
 /**
  * Spectrogram flyover: the spectrum history laid out as a landscape that rolls toward you.
