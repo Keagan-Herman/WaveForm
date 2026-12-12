@@ -2,7 +2,7 @@ import { useRef, useEffect, forwardRef, useImperativeHandle } from 'react'
 import butterchurn, { type Visualizer } from 'butterchurn'
 import butterchurnPresets from 'butterchurn-presets'
 import { audioEngine } from '@/audio/AudioEngine'
-import { usePlayerStore } from '@/stores/playerStore'
+import { useAudioLive } from '@/stores/audioSourceStore'
 import { useResize } from '@/hooks/useResize'
 
 export interface ButterchurnHandle {
@@ -35,7 +35,7 @@ export const ButterchurnVisualiser = forwardRef<ButterchurnHandle, ButterchurnVi
     const { width, height } = useResize(containerRef)
 
     const currentPresetIndex = useRef(0)
-    const isPlaying = usePlayerStore(state => state.isPlaying)
+    const isPlaying = useAudioLive()
 
     const loadPresetAtIndex = (index: number, blendTime: number) => {
       if (!visualizerRef.current) return

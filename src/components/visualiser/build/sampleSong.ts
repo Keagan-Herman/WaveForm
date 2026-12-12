@@ -1,5 +1,7 @@
 import { audioEngine } from '@/audio/AudioEngine'
 import { useVisualiserStore } from '@/stores/visualiserStore'
+import { usePlayerStore } from '@/stores/playerStore'
+import { useAudioSourceStore } from '@/stores/audioSourceStore'
 import {
   SPECTRUM_BANDS,
   recordFrame,
@@ -10,12 +12,22 @@ import {
 
 /**
  * Shared by the build-up modes. Call once per frame from useFrame: it returns the current
- * track's recording and how far through the song playback is, and records this frame's audio
+ * track's (or shared tab's) recording and how far through the song playback is, and records this frame's audio
  * features into it while the song plays.
  *
  * Two build-up modes can be mounted at once during a scene change, so each recording takes
  * one frame's features only once per frame; otherwise beats would count twice.
  */
+
+/**
+ * What the build-up modes build from: the shared tab's current build while a tab is shared,
+ * otherwise the current track.
+ */
+export function useBuildSourceId(): string | number | null {
+  const trackId = usePlayerStore(state => state.currentTrack?.id ?? null)
+  const tabBuildId = useAudioSourceStore(state => state.tabBuildId)
+  return tabBuildId ?? trackId
+}
 
 const SAME_FRAME_MS = 4
 const bands = new Float32Array(SPECTRUM_BANDS)

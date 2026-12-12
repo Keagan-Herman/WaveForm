@@ -2,6 +2,7 @@ import React from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useVisualiserStore } from '@/stores/visualiserStore'
+import { useAudioSourceStore } from '@/stores/audioSourceStore'
 import { useUIStore } from '@/stores/uiStore'
 import { ArtistRipple } from '@/components/search/ArtistRipple'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
@@ -61,6 +62,7 @@ export function NowPlaying({ accent: accentColour }: NowPlayingProps) {
   const queue = usePlayerStore(state => state.queue)
   const beat = useVisualiserStore(state => state.beat)
   const bpm = useVisualiserStore(state => state.bpm)
+  const tabActive = useAudioSourceStore(state => state.tabActive)
   const prefersReducedMotion = useReducedMotion()
 
   const accent = accentColour?.hex ?? '#7a8fa6'
@@ -73,7 +75,9 @@ export function NowPlaying({ accent: accentColour }: NowPlayingProps) {
     return (
       <div style={styles.empty}>
         <div style={styles.emptyIcon}>■</div>
-        <div style={styles.emptyText}>Standing by for signal.</div>
+        <div style={styles.emptyText}>
+          {tabActive ? 'Following a shared tab.' : 'Standing by for signal.'}
+        </div>
       </div>
     )
   }

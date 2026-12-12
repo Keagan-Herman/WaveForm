@@ -3,11 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import { useReducedMotion } from 'framer-motion'
 import * as THREE from 'three'
 import { useVisualiserStore } from '@/stores/visualiserStore'
-import { usePlayerStore } from '@/stores/playerStore'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 import { SONG_SLOTS, type SongRecord } from '@/lib/songRecord'
 import { BUILDINGS, SKYLINE, createSkyline, syncSkyline, type SkylineCity } from '@/lib/songSkyline'
-import { sampleSong } from './build/sampleSong'
+import { sampleSong, useBuildSourceId } from './build/sampleSong'
 
 /**
  * Skyline: the song builds a city along a street, left to right. Each stretch of the song is a
@@ -236,7 +235,7 @@ function rowZ(z: number): number {
 }
 
 export function SongSkyline({ accent }: { accent: AlbumColour }) {
-  const trackId = usePlayerStore(state => state.currentTrack?.id ?? null)
+  const trackId = useBuildSourceId()
   const reducedMotion = useReducedMotion() ?? false
   const groupRef = useRef<THREE.Group>(null)
   const live = useRef({

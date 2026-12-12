@@ -12,6 +12,7 @@ import { NowPlaying } from '@/components/library/NowPlaying'
 import { AlbumGravityField } from '@/components/library/AlbumGravityField'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useVisualiserStore } from '@/stores/visualiserStore'
+import { useAudioLive } from '@/stores/audioSourceStore'
 import { useAlbumColour } from '@/hooks/useAlbumColour'
 import { useResize } from '@/hooks/useResize'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
@@ -257,6 +258,8 @@ function Waveform() {
   // The fullscreen overlay covers the dashboard, so its hero visualisers don't need to run.
   const isFullscreen = useVisualiserStore(state => state.isFullscreen)
   const isPlaying = usePlayerStore(state => state.isPlaying)
+  // Sound is driving the visuals, from the player or a shared tab
+  const audioLive = useAudioLive()
   const currentTrack = usePlayerStore(state => state.currentTrack)
   const selectedArtistId = useUIStore(state => state.selectedArtistId)
 
@@ -308,7 +311,7 @@ function Waveform() {
     const unsubscribe = useVisualiserStore.subscribe(
       state => state.bassPower,
       bassPower => {
-        if (!isPlaying) {
+        if (!audioLive) {
           root.style.setProperty('--reactive-border', 'var(--border-color)')
           return
         }
@@ -317,7 +320,7 @@ function Waveform() {
       }
     )
     return unsubscribe
-  }, [accent.hex, isPlaying])
+  }, [accent.hex, audioLive])
 
   const handleFilteredTracksChange = useCallback((ids: string[] | null) => {
     setFilteredTrackIds(ids)
@@ -421,11 +424,11 @@ function Waveform() {
               style={styles.heroSection}
             >
               <QuadrantErrorBoundary
-                label={isPlaying ? 'Hero Scene' : 'Visualisers'}
+                label={audioLive ? 'Hero Scene' : 'Visualisers'}
                 accent={accent.hex}
               >
                 <AnimatePresence mode="wait" initial={false}>
-                  {isFullscreen ? null : isPlaying ? (
+                  {isFullscreen ? null : audioLive ? (
                     <motion.div
                       key="active"
                       initial={{ opacity: 0 }}

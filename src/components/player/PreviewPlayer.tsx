@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { usePlayerStore } from '../../stores/playerStore';
 import { audioEngine } from '../../audio/AudioEngine';
+import { useAudioSourceStore } from '../../stores/audioSourceStore';
 
 /**
  * PreviewPlayer — the hidden <audio> element that drives all playback.
@@ -61,6 +62,9 @@ export function PreviewPlayer() {
     if (!audio || !currentTrack) return;
 
     if (isPlaying) {
+      // Playing a track takes the visuals back from a shared tab
+      const tab = useAudioSourceStore.getState();
+      if (tab.tabActive) tab.stopTab();
       ensureEngine();
       audio.play().catch(() => {
         // Autoplay blocked — flip store back to paused
