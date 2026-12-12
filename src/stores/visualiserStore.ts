@@ -55,6 +55,7 @@ export const VISUAL_LAYERS = [
   'Fluid',
   'Album',
   'Attractor',
+  'Tree',
 ] as const
 export type VisualLayer = (typeof VISUAL_LAYERS)[number]
 
@@ -72,6 +73,7 @@ export type LayerKey =
   | 'fluid'
   | 'albumDissolve'
   | 'attractor'
+  | 'songTree'
 
 const LAYER_OPACITY_FIELD = {
   orb: 'orbOpacity',
@@ -86,6 +88,7 @@ const LAYER_OPACITY_FIELD = {
   fluid: 'fluidOpacity',
   albumDissolve: 'albumDissolveOpacity',
   attractor: 'attractorOpacity',
+  songTree: 'songTreeOpacity',
 } as const satisfies Record<LayerKey, string>
 type LayerOpacityField = (typeof LAYER_OPACITY_FIELD)[LayerKey]
 export type QualityLevel = 'Low' | 'Medium' | 'Epic'
@@ -154,6 +157,7 @@ interface VisualiserStore {
   fluidOpacity: number
   albumDissolveOpacity: number
   attractorOpacity: number
+  songTreeOpacity: number
 
   // Post-Processing
   bloomEnabled: boolean
@@ -252,6 +256,7 @@ export const useVisualiserStore = create<VisualiserStore>()(
         fluidOpacity: 0,
         albumDissolveOpacity: 0,
         attractorOpacity: 0,
+        songTreeOpacity: 0,
 
         bloomEnabled: true,
         bloomIntensity: 1.5,
