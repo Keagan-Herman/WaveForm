@@ -59,6 +59,16 @@ export interface ScenePresetSettings {
   dofEnabled: boolean
 }
 
+export type FxName =
+  | 'bloom'
+  | 'godRays'
+  | 'chromaticAberration'
+  | 'vignette'
+  | 'filmGrain'
+  | 'dof'
+  | 'trails'
+  | 'beatCamera'
+
 export interface ScenePreset {
   id: string
   name: string
@@ -103,6 +113,10 @@ interface VisualiserStore {
   filmGrainEnabled: boolean
   dofEnabled: boolean
   multisamplingEnabled: boolean
+  /** Frame feedback: the last frame zooms out slightly and fades under the new one. */
+  trailsEnabled: boolean
+  /** The camera's field of view punches in on strong beats. */
+  beatCameraEnabled: boolean
 
   // Scene presets
   presets: ScenePreset[]
@@ -153,10 +167,7 @@ interface VisualiserStore {
   ) => void
 
   // FX controls
-  setFxEnabled: (
-    fx: 'bloom' | 'godRays' | 'chromaticAberration' | 'vignette' | 'filmGrain' | 'dof',
-    enabled: boolean
-  ) => void
+  setFxEnabled: (fx: FxName, enabled: boolean) => void
   setBloomIntensity: (intensity: number) => void
   setMultisamplingEnabled: (enabled: boolean) => void
 
@@ -201,6 +212,8 @@ export const useVisualiserStore = create<VisualiserStore>()(
         dofEnabled: false,
         // Now SMAA rather than MSAA, and cheap enough to be on by default
         multisamplingEnabled: true,
+        trailsEnabled: true,
+        beatCameraEnabled: true,
 
         presets: [],
 
@@ -329,6 +342,12 @@ export const useVisualiserStore = create<VisualiserStore>()(
             case 'dof':
               set({ dofEnabled: enabled })
               break
+            case 'trails':
+              set({ trailsEnabled: enabled })
+              break
+            case 'beatCamera':
+              set({ beatCameraEnabled: enabled })
+              break
           }
         },
 
@@ -349,6 +368,8 @@ export const useVisualiserStore = create<VisualiserStore>()(
           filmGrainEnabled: state.filmGrainEnabled,
           dofEnabled: state.dofEnabled,
           multisamplingEnabled: state.multisamplingEnabled,
+          trailsEnabled: state.trailsEnabled,
+          beatCameraEnabled: state.beatCameraEnabled,
           autoCycle: state.autoCycle,
           presets: state.presets,
         }),

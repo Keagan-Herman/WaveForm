@@ -1,7 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion'
 import { useShallow } from 'zustand/react/shallow'
-import { useVisualiserStore, type QualityLevel } from '@/stores/visualiserStore'
+import { useVisualiserStore, type FxName, type QualityLevel } from '@/stores/visualiserStore'
 import { useWindowWidth } from '@/hooks/useWindowWidth'
 import { PresetManager } from './PresetManager'
 
@@ -24,6 +24,8 @@ export function VisualSettings() {
     vignetteEnabled,
     filmGrainEnabled,
     dofEnabled,
+    trailsEnabled,
+    beatCameraEnabled,
     bloomIntensity,
     setBloomIntensity,
     multisamplingEnabled,
@@ -43,6 +45,8 @@ export function VisualSettings() {
       vignetteEnabled: state.vignetteEnabled,
       filmGrainEnabled: state.filmGrainEnabled,
       dofEnabled: state.dofEnabled,
+      trailsEnabled: state.trailsEnabled,
+      beatCameraEnabled: state.beatCameraEnabled,
       bloomIntensity: state.bloomIntensity,
       setBloomIntensity: state.setBloomIntensity,
       multisamplingEnabled: state.multisamplingEnabled,
@@ -178,6 +182,8 @@ export function VisualSettings() {
                   { id: 'vignette', label: 'Vignette', val: vignetteEnabled },
                   { id: 'filmGrain', label: 'Grain', val: filmGrainEnabled },
                   { id: 'dof', label: 'DoF', val: dofEnabled },
+                  { id: 'trails', label: 'Trails', val: trailsEnabled },
+                  { id: 'beatCamera', label: 'Beat Cam', val: beatCameraEnabled },
                 ].map(fx => (
                   <motion.div
                     key={fx.id}
@@ -189,18 +195,7 @@ export function VisualSettings() {
                       background: fx.val ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.02)',
                       borderColor: fx.val ? 'rgba(255,255,255,0.1)' : 'transparent',
                     }}
-                    onClick={() =>
-                      setFxEnabled(
-                        fx.id as
-                          | 'bloom'
-                          | 'godRays'
-                          | 'chromaticAberration'
-                          | 'vignette'
-                          | 'filmGrain'
-                          | 'dof',
-                        !fx.val
-                      )
-                    }
+                    onClick={() => setFxEnabled(fx.id as FxName, !fx.val)}
                   >
                     <span style={{ ...styles.fxLabel, opacity: fx.val ? 1 : 0.5 }}>{fx.label}</span>
                     <div
