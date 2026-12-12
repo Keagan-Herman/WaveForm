@@ -9,19 +9,16 @@ const POOL_SIZE_LOW = 400
 const NOISE_G = 16 // 16×16×16 curl-noise grid
 const ORB_RADIUS = 1.2
 
-// Sample a pre-baked noise grid — module-level to avoid closure re-creation
-function sampleNoise(
-  grid: Float32Array,
-  x: number,
-  y: number,
-  z: number
-): [number, number, number] {
+// Index into the pre-baked noise grid. Returns the offset of the x component, so the hot loop
+// reads three floats without allocating a tuple per particle per frame.
+function noiseIndex(x: number, y: number, z: number): number {
   const xi = Math.abs(Math.floor(x * NOISE_G)) % NOISE_G
   const yi = Math.abs(Math.floor(y * NOISE_G)) % NOISE_G
   const zi = Math.abs(Math.floor(z * NOISE_G)) % NOISE_G
-  const idx = (xi + yi * NOISE_G + zi * NOISE_G * NOISE_G) * 3
-  return [grid[idx], grid[idx + 1], grid[idx + 2]]
+  return (xi + yi * NOISE_G + zi * NOISE_G * NOISE_G) * 3
 }
+
+const ZERO_SCALE = new THREE.Matrix4().makeScale(0, 0, 0)
 
 export function ParticleCrown({ accent }: { accent: AlbumColour }) {
   const quality = useVisualiserStore(state => state.quality)
@@ -52,6 +49,8 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
   )
 
   const lastBeat = useRef(false)
+  const activeCount = useRef(0)
+  const hiddenInit = useRef(false)
   const freeList = useRef<Int32Array | null>(null)
   const freeHead = useRef(-1)
 
@@ -69,7 +68,16 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
       useVisualiserStore.getState()
     // Read imperatively: subscribing to the opacity re-rendered this component every fade frame
     const opacity = particlesOpacity
-    if (!mesh || opacity <= 0) return
+    if (!mesh) return
+
+    // Instances start as identity matrices; hide every slot once. After that a slot is only
+    // written while it is alive, plus once more on the frame it dies.
+    if (!hiddenInit.current) {
+      for (let i = 0; i < POOL_SIZE; i++) mesh.setMatrixAt(i, ZERO_SCALE)
+      mesh.instanceMatrix.needsUpdate = true
+      hiddenInit.current = true
+    }
+    if (opacity <= 0) return
 
     const dt = Math.min(delta, 0.05)
 
@@ -82,8 +90,8 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
       const speed = 0.8 + bassPower * 1.2
 
       for (let b = 0; b < count; b++) {
-        // Find an inactive slot
-        if (freeHead.current < 0) break
+        // Find an inactive slot (Low quality caps the live count, not the pool)
+        if (freeHead.current < 0 || activeCount.current >= poolSize) break
         const slot = freeList.current![freeHead.current--]
 
         // Random point on unit sphere (surface of orb)
@@ -104,6 +112,7 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
         maxLife.current[slot] = ls
         life.current[slot] = ls
         active.current[slot] = 1
+        activeCount.current++
       }
     }
     lastBeat.current = beat
@@ -112,7 +121,7 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
     if (quality !== 'Low') {
       const trickleCount = 2 + Math.floor(Math.random() * 3)
       for (let t = 0; t < trickleCount; t++) {
-        if (freeHead.current < 0) break
+        if (freeHead.current < 0 || activeCount.current >= poolSize) break
         const slot = freeList.current![freeHead.current--]
 
         const pole = Math.random() > 0.5 ? 1 : -1
@@ -129,16 +138,13 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
         maxLife.current[slot] = ls
         life.current[slot] = ls
         active.current[slot] = 1
+        activeCount.current++
       }
     }
 
     // --- Update all particles ---
-    for (let i = 0; i < poolSize; i++) {
-      if (!active.current[i]) {
-        tempMatrix.current.makeScale(0, 0, 0)
-        mesh.setMatrixAt(i, tempMatrix.current)
-        continue
-      }
+    for (let i = 0; i < POOL_SIZE; i++) {
+      if (!active.current[i]) continue
 
       const i3 = i * 3
       const px = pos.current[i3]
@@ -146,7 +152,10 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
       const pz = pos.current[i3 + 2]
 
       // Curl-noise displacement
-      const [nx, ny, nz] = sampleNoise(noiseGrid, px * 0.3, py * 0.3, pz * 0.3)
+      const n = noiseIndex(px * 0.3, py * 0.3, pz * 0.3)
+      const nx = noiseGrid[n]
+      const ny = noiseGrid[n + 1]
+      const nz = noiseGrid[n + 2]
       const noiseScale = 0.015 + midPower * 0.025
 
       // Radial push from bass
@@ -171,9 +180,9 @@ export function ParticleCrown({ accent }: { accent: AlbumColour }) {
       life.current[i] -= dt
       if (life.current[i] <= 0) {
         active.current[i] = 0
+        activeCount.current--
         freeList.current![++freeHead.current] = i
-        tempMatrix.current.makeScale(0, 0, 0)
-        mesh.setMatrixAt(i, tempMatrix.current)
+        mesh.setMatrixAt(i, ZERO_SCALE)
         continue
       }
 

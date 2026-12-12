@@ -13,7 +13,7 @@ import {
   ToneMapping,
 } from '@react-three/postprocessing'
 import { SMAAPreset, ToneMappingMode } from 'postprocessing'
-import { Environment } from '@react-three/drei'
+import { Environment, Lightformer } from '@react-three/drei'
 import { motion, AnimatePresence, useReducedMotion, useAnimate } from 'framer-motion'
 import { useVisualiserStore } from '@/stores/visualiserStore'
 import { useSceneManager } from '@/hooks/useSceneManager'
@@ -30,6 +30,7 @@ import { AudioOrb } from './AudioOrb'
 import { AudioTerrain } from './AudioTerrain'
 import { ParticleCrown } from './ParticleCrown'
 import { SceneController } from './SceneController'
+import { ShaderWarmup } from './ShaderWarmup'
 import { ButterchurnVisualiser, type ButterchurnHandle } from './ButterchurnVisualiser'
 import { PresetInfoStrip } from './PresetInfoStrip'
 import { ButterchurnTexture } from './ButterchurnTexture'
@@ -145,7 +146,34 @@ function FullscreenScene({
       <ambientLight intensity={0.5} />
       <pointLight position={[10, 10, 10]} intensity={1} />
 
-      <Environment preset="night" />
+      {/* Built locally instead of the "night" preset, which downloaded an HDR file from a CDN
+          at runtime. A dim, cool rig: a soft strip overhead and two faint side panels, rendered
+          once into a small cube map. Only the terrain's mirror plate reflects it. */}
+      <Environment resolution={64} frames={1}>
+        <Lightformer
+          form="rect"
+          intensity={0.6}
+          color="#8fa3c7"
+          position={[0, 6, -2]}
+          scale={[10, 2, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.25}
+          color="#5b6b8f"
+          position={[-7, 1, 0]}
+          scale={[4, 6, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.25}
+          color="#7a5f8f"
+          position={[7, 1, 0]}
+          scale={[4, 6, 1]}
+        />
+      </Environment>
+
+      <ShaderWarmup accent={accent} />
 
       {butterchurnCanvas && showPresets && <ButterchurnTexture canvas={butterchurnCanvas} />}
 
