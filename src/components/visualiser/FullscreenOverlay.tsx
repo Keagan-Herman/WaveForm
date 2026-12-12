@@ -55,13 +55,15 @@ function FullscreenScene({
   const visualLayer = useVisualiserStore(state => state.visualLayer)
   const [orb, setOrb] = React.useState<THREE.Mesh | null>(null)
 
-  // Layer Opacities
-  const orbOpacity = useVisualiserStore(state => state.orbOpacity)
-  const terrainOpacity = useVisualiserStore(state => state.terrainOpacity)
-  const particlesOpacity = useVisualiserStore(state => state.particlesOpacity)
-  const albumGravityOpacity = useVisualiserStore(state => state.albumGravityOpacity)
-  const presetsOpacity = useVisualiserStore(state => state.presetsOpacity)
-  const emberFlowOpacity = useVisualiserStore(state => state.emberFlowOpacity)
+  // Layer visibility. These are booleans on purpose: opacities change every frame during a
+  // fade, and subscribing to the numbers re-rendered this whole scene ~60 times a second.
+  // Each layer reads its live opacity with getState() inside its own useFrame.
+  const showOrb = useVisualiserStore(state => state.orbOpacity > 0)
+  const showTerrain = useVisualiserStore(state => state.terrainOpacity > 0)
+  const showParticles = useVisualiserStore(state => state.particlesOpacity > 0)
+  const showAlbumGravity = useVisualiserStore(state => state.albumGravityOpacity > 0)
+  const showPresets = useVisualiserStore(state => state.presetsOpacity > 0)
+  const showEmberFlow = useVisualiserStore(state => state.emberFlowOpacity > 0)
 
   // FX state
   const bloomEnabled = useVisualiserStore(state => state.bloomEnabled)
@@ -119,17 +121,15 @@ function FullscreenScene({
       <SceneController />
       <color attach="background" args={[accent.palette.background]} />
       {visualLayer !== 'Ember' && <FluidBackground accent={accent} />}
-      {emberFlowOpacity > 0 && <EmberFlow accent={accent} />}
+      {showEmberFlow && <EmberFlow accent={accent} />}
       <ambientLight intensity={0.5} />
       <pointLight position={[10, 10, 10]} intensity={1} />
 
       <Environment preset="night" />
 
-      {butterchurnCanvas && presetsOpacity > 0 && (
-        <ButterchurnTexture canvas={butterchurnCanvas} opacity={presetsOpacity} />
-      )}
+      {butterchurnCanvas && showPresets && <ButterchurnTexture canvas={butterchurnCanvas} />}
 
-      {particlesOpacity > 0 && (
+      {showParticles && (
         <ParticleField
           color={accent.hex}
           accent={accent.palette.accent}
@@ -137,12 +137,11 @@ function FullscreenScene({
         />
       )}
 
-      {orbOpacity > 0 && <AudioOrb ref={setOrb} accent={accent} />}
-      {particlesOpacity > 0 && <ParticleCrown accent={accent} />}
-      {terrainOpacity > 0 && <AudioTerrain accent={accent} />}
+      {showOrb && <AudioOrb ref={setOrb} accent={accent} />}
+      {showParticles && <ParticleCrown accent={accent} />}
+      {showTerrain && <AudioTerrain accent={accent} />}
 
-      {albumGravityOpacity > 0 &&
-        albumLayout.map(album => <AlbumMesh key={album.albumId} {...album} />)}
+      {showAlbumGravity && albumLayout.map(album => <AlbumMesh key={album.albumId} {...album} />)}
 
       {quality !== 'Low' && (
         <EffectComposer
@@ -222,7 +221,7 @@ export function FullscreenOverlay({ accent, tracks }: FullscreenOverlayProps) {
   const cycleVisualLayer = useVisualiserStore(state => state.cycleVisualLayer)
   const windowWidth = useWindowWidth()
   const isMobile = windowWidth < 900
-  const presetsOpacity = useVisualiserStore(state => state.presetsOpacity)
+  const showPresets = useVisualiserStore(state => state.presetsOpacity > 0)
   const [butterchurnCanvas, setButterchurnCanvas] = React.useState<HTMLCanvasElement | null>(null)
   const butterchurnRef = React.useRef<ButterchurnHandle>(null)
   const [currentPresetName, setCurrentPresetName] = React.useState('')
@@ -345,7 +344,7 @@ export function FullscreenOverlay({ accent, tracks }: FullscreenOverlayProps) {
                 onFailure={() => setVisualLayer('Minimal')}
                 onCanvasReady={setButterchurnCanvas}
                 onPresetChange={setCurrentPresetName}
-                opacity={presetsOpacity}
+                isVisible={showPresets}
               />
             </div>
 

@@ -14,11 +14,15 @@ interface ButterchurnVisualiserProps {
   onFailure?: () => void
   onCanvasReady?: (canvas: HTMLCanvasElement) => void
   onPresetChange?: (name: string) => void
-  opacity?: number
+  /** True while the Presets layer has any opacity. A boolean, so fades don't re-render this. */
+  isVisible?: boolean
 }
 
 export const ButterchurnVisualiser = forwardRef<ButterchurnHandle, ButterchurnVisualiserProps>(
-  function ButterchurnVisualiser({ onFailure, onCanvasReady, onPresetChange, opacity = 1 }, ref) {
+  function ButterchurnVisualiser(
+    { onFailure, onCanvasReady, onPresetChange, isVisible = true },
+    ref
+  ) {
     const containerRef = useRef<HTMLDivElement>(null)
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const visualizerRef = useRef<{
@@ -57,13 +61,12 @@ export const ButterchurnVisualiser = forwardRef<ButterchurnHandle, ButterchurnVi
       },
     }))
 
-    // Read the latest opacity inside the render loop. The loop is created once, so reading
+    // Read the latest visibility inside the render loop. The loop is created once, so reading
     // the prop directly would keep the value from the first render forever.
-    const opacityRef = useRef(opacity)
+    const isVisibleRef = useRef(isVisible)
     useEffect(() => {
-      opacityRef.current = opacity
-    }, [opacity])
-    const isVisible = opacity > 0
+      isVisibleRef.current = isVisible
+    }, [isVisible])
 
     // Create the visualizer lazily: only once audio is playing and the Presets layer is
     // actually fading in. Butterchurn owns a second WebGL context, so skip it otherwise.
@@ -111,7 +114,7 @@ export const ButterchurnVisualiser = forwardRef<ButterchurnHandle, ButterchurnVi
     useEffect(() => {
       const render = () => {
         const current = visualizerRef.current
-        if (current && opacityRef.current > 0) current.visualizer.render()
+        if (current && isVisibleRef.current) current.visualizer.render()
         frameIdRef.current = requestAnimationFrame(render)
       }
       frameIdRef.current = requestAnimationFrame(render)
