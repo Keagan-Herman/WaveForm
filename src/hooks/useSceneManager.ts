@@ -85,6 +85,20 @@ export function useSceneManager() {
 
   useEffect(() => {
     targetOpacities.current = SCENE_CONFIGS[visualLayer]
+
+    // In fullscreen with post-processing on, SceneDissolve blends from a snapshot of the old
+    // scene, so the layers switch at once and the old ones unmount straight away. Rendering
+    // both scenes through a long opacity fade cost the most GPU time of any moment in the app.
+    // On Low quality there is no post-processing, so the opacity fade stays.
+    const { isFullscreen, quality } = useVisualiserStore.getState()
+    if (isFullscreen && quality !== 'Low') {
+      if (frameIdRef.current !== null) cancelAnimationFrame(frameIdRef.current)
+      frameIdRef.current = null
+      currentOpacities.current = { ...targetOpacities.current }
+      setAllLayerOpacities({ ...targetOpacities.current } as Partial<Record<LayerKey, number>>)
+      return
+    }
+
     if (frameIdRef.current !== null) return
 
     let lastTime = performance.now()
