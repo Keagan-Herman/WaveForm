@@ -3,11 +3,10 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useReducedMotion } from 'framer-motion'
 import * as THREE from 'three'
 import { useVisualiserStore, type QualityLevel } from '@/stores/visualiserStore'
-import { usePlayerStore } from '@/stores/playerStore'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 import { SONG_SLOTS, songRecordFor } from '@/lib/songRecord'
 import { createTreeGrower, growUpTo, type TreeGrower, type TreeLimits } from '@/lib/treeGrowth'
-import { sampleSong } from './build/sampleSong'
+import { sampleSong, useBuildSourceId } from './build/sampleSong'
 
 /**
  * Tree: a tree that grows through the song. The trunk rises at the start, every beat forks a
@@ -421,7 +420,7 @@ interface TreeEntry {
 
 export function SongTree({ accent }: { accent: AlbumColour }) {
   const quality = useVisualiserStore(state => state.quality)
-  const trackId = usePlayerStore(state => state.currentTrack?.id ?? null)
+  const trackId = useBuildSourceId()
   const reducedMotion = useReducedMotion() ?? false
   const [trees, setTrees] = useState<TreeEntry[]>([])
 

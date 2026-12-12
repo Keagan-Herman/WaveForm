@@ -14,6 +14,11 @@
  * - `spectrumAnalyser` (fftSize 2048, no smoothing, float dB): about 21 Hz per bin, enough to
  *   tell a kick from a vocal. Band levels and beat detection read it raw, and
  *   getFrequencyData() builds the 128 display bars from it on a log-like scale.
+ *
+ * The analysers can listen to one of two inputs: the app's own <audio> element, or the sound of
+ * another browser tab the user chose to share (desktop Chrome and Edge). While a tab is shared
+ * the element is unplugged from the analysers and nothing is sent to the speakers, since the
+ * shared tab already plays its own sound.
  */
 
 import {
@@ -36,6 +41,39 @@ const DISPLAY_SMOOTHING = 0.8
 /** Calls closer together than this are treated as the same frame and share one read. */
 const SAME_FRAME_MS = 3
 
+/**
+ * A shared tab has no track length or position, so the build-up modes treat it as a run of
+ * builds: each one this long, then a pause to show the finished build, then a fresh one
+ * (audioSourceStore starts the next one).
+ */
+export const TAB_BUILD_SECONDS = 240
+export const TAB_SHOWCASE_SECONDS = 40
+
+/** The part of the browser's CaptureController used here (Chrome 109+) */
+interface FocusController {
+  setFocusBehavior(behavior: 'focus-captured-surface' | 'no-focus-change'): void
+}
+
+export type TabCaptureReason = 'unsupported' | 'cancelled' | 'no-audio' | 'failed'
+
+export class TabCaptureError extends Error {
+  readonly reason: TabCaptureReason
+  constructor(reason: TabCaptureReason) {
+    super(`Tab audio capture failed: ${reason}`)
+    this.name = 'TabCaptureError'
+    this.reason = reason
+  }
+}
+
+/** True where the browser can share another tab's sound (desktop Chrome and Edge). */
+export function canCaptureTabAudio(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    !!navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getDisplayMedia === 'function'
+  )
+}
+
 export class AudioEngine {
   private static instance: AudioEngine
   private context: AudioContext | null = null
@@ -44,6 +82,14 @@ export class AudioEngine {
   private spectrumAnalyser: AnalyserNode | null = null
   private element: HTMLAudioElement | null = null
   private _isInitialised = false
+
+  // Shared tab input
+  private tabStream: MediaStream | null = null
+  private tabSource: MediaStreamAudioSourceNode | null = null
+  private tabStartedAt = 0
+  private tabBuild = 0
+  private onTabEnded: (() => void) | null = null
+  private speakersOn = false
 
   // Reusable buffers to avoid allocations in the hot path
   private waveBuffer: Uint8Array | null = null
@@ -78,7 +124,31 @@ export class AudioEngine {
    */
   init(audioElement: HTMLAudioElement): void {
     if (this._isInitialised) return
+    const { context, analyser, spectrumAnalyser } = this.ensureGraph()
 
+    this.element = audioElement
+    this.source = context.createMediaElementSource(audioElement)
+    if (!this.tabSource) {
+      this.source.connect(analyser)
+      this.source.connect(spectrumAnalyser)
+    }
+
+    this._isInitialised = true
+  }
+
+  /** The context and analysers, made on first use. Both inputs plug into them. */
+  private ensureGraph(): {
+    context: AudioContext
+    analyser: AnalyserNode
+    spectrumAnalyser: AnalyserNode
+  } {
+    if (this.context && this.analyser && this.spectrumAnalyser) {
+      return {
+        context: this.context,
+        analyser: this.analyser,
+        spectrumAnalyser: this.spectrumAnalyser,
+      }
+    }
     this.context = new AudioContext()
     this.analyser = this.context.createAnalyser()
 
@@ -93,13 +163,139 @@ export class AudioEngine {
     this.spectrumAnalyser.minDecibels = MIN_DB
     this.spectrumAnalyser.maxDecibels = MAX_DB
 
-    this.element = audioElement
-    this.source = this.context.createMediaElementSource(audioElement)
-    this.source.connect(this.analyser)
-    this.source.connect(this.spectrumAnalyser)
+    // The element's sound reaches the speakers through the waveform analyser
     this.analyser.connect(this.context.destination)
+    this.speakersOn = true
 
-    this._isInitialised = true
+    return {
+      context: this.context,
+      analyser: this.analyser,
+      spectrumAnalyser: this.spectrumAnalyser,
+    }
+  }
+
+  /**
+   * Ask the user to share a browser tab and listen to its sound instead of the app's player.
+   * Must be called from a user gesture. Rejects with a TabCaptureError whose reason is 'cancelled' when the
+   * user closes the picker, 'no-audio' when they shared without ticking the tab audio box.
+   * onEnded runs if the user stops sharing from the browser's own bar.
+   */
+  async startTabCapture(onEnded?: () => void): Promise<void> {
+    if (!canCaptureTabAudio()) throw new TabCaptureError('unsupported')
+    const { context, analyser, spectrumAnalyser } = this.ensureGraph()
+
+    // Chrome normally jumps to the shared tab; a capture controller lets us stay here instead
+    const Controller = (globalThis as { CaptureController?: new () => FocusController })
+      .CaptureController
+    const controller = Controller ? new Controller() : undefined
+
+    let stream: MediaStream
+    try {
+      // Chrome only offers a tab's audio alongside its picture, so video must be asked for
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        selfBrowserSurface: 'exclude',
+        systemAudio: 'include',
+        controller,
+      } as DisplayMediaStreamOptions)
+      // Must run straight after the picker closes, before anything else is awaited
+      try {
+        controller?.setFocusBehavior('no-focus-change')
+      } catch {
+        // Not a tab, or too late: the browser keeps its default
+      }
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : ''
+      throw new TabCaptureError(name === 'NotAllowedError' ? 'cancelled' : 'failed')
+    }
+
+    const audioTrack = stream.getAudioTracks()[0]
+    if (!audioTrack) {
+      stream.getTracks().forEach(t => t.stop())
+      throw new TabCaptureError('no-audio')
+    }
+
+    // Replace any earlier share
+    this.releaseTab()
+    this.tabStream = stream
+    this.onTabEnded = onEnded ?? null
+    this.tabSource = context.createMediaStreamSource(stream)
+
+    // Unplug the player and the speakers: the shared tab already plays its own sound. Only the
+    // speaker link is cut, so anything else listening to the analyser (Butterchurn) keeps it.
+    this.unplugElement()
+    this.setSpeakers(false)
+    this.tabSource.connect(analyser)
+    this.tabSource.connect(spectrumAnalyser)
+
+    this.tabStartedAt = performance.now()
+    this.tabBuild++
+    audioTrack.addEventListener('ended', () => this.stopTabCapture())
+    stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => this.stopTabCapture()))
+    await context.resume()
+  }
+
+  /** Stop listening to the shared tab and plug the player back in. Safe to call any time. */
+  stopTabCapture(): void {
+    if (!this.tabStream) return
+    const onEnded = this.onTabEnded
+    this.releaseTab()
+    this.setSpeakers(true)
+    if (this.analyser && this.spectrumAnalyser) {
+      this.source?.connect(this.analyser)
+      this.source?.connect(this.spectrumAnalyser)
+    }
+    onEnded?.()
+  }
+
+  private setSpeakers(on: boolean): void {
+    if (!this.context || !this.analyser || on === this.speakersOn) return
+    if (on) this.analyser.connect(this.context.destination)
+    else this.analyser.disconnect(this.context.destination)
+    this.speakersOn = on
+  }
+
+  private unplugElement(): void {
+    if (!this.source || !this.analyser || !this.spectrumAnalyser) return
+    try {
+      this.source.disconnect(this.analyser)
+      this.source.disconnect(this.spectrumAnalyser)
+    } catch {
+      // Already unplugged
+    }
+  }
+
+  private releaseTab(): void {
+    this.tabStream?.getTracks().forEach(t => t.stop())
+    this.tabSource?.disconnect()
+    this.tabStream = null
+    this.tabSource = null
+    this.onTabEnded = null
+  }
+
+  get isTabCapturing(): boolean {
+    return this.tabStream !== null
+  }
+
+  /** Start the shared tab's next build now, rather than waiting for this one to run out. */
+  restartTabBuild(): void {
+    if (!this.tabStream) return
+    this.tabBuild++
+    this.tabStartedAt = performance.now()
+  }
+
+  /**
+   * While a tab is shared, an id for its current build, so each build gets its own recording.
+   * Never reused, even across shares. Null otherwise.
+   */
+  get liveSessionId(): string | null {
+    return this.tabStream ? `tab-${this.tabBuild}` : null
+  }
+
+  /** Seconds since the shared tab's current build started, or 0 when no tab is shared */
+  get tabBuildSeconds(): number {
+    return this.tabStream ? (performance.now() - this.tabStartedAt) / 1000 : 0
   }
 
   /**
@@ -192,6 +388,14 @@ export class AudioEngine {
    * the full song's. Null until the engine is initialised or while no audio is loaded.
    */
   getPlayback(): { time: number; duration: number; playing: boolean } | null {
+    if (this.tabStream) {
+      const elapsed = (performance.now() - this.tabStartedAt) / 1000
+      return {
+        time: Math.min(elapsed, TAB_BUILD_SECONDS),
+        duration: TAB_BUILD_SECONDS,
+        playing: elapsed < TAB_BUILD_SECONDS,
+      }
+    }
     const el = this.element
     if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return null
     return { time: el.currentTime, duration: el.duration, playing: !el.paused && !el.ended }

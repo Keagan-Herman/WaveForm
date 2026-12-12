@@ -2,6 +2,7 @@ import React from 'react'
 import { motion, type Variants } from 'framer-motion'
 import { useVisualiserStore } from '@/stores/visualiserStore'
 import { ModeMenu } from './ModeMenu'
+import { TabAudioButton } from './TabAudioButton'
 import { useWindowWidth } from '@/hooks/useWindowWidth'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 
@@ -67,6 +68,8 @@ export function Header({
               {isMobile ? '✕ Filter' : 'Reset Filter'}
             </button>
           )}
+
+          {!isMobile && <TabAudioButton accent={accent} buttonStyle={styles.functionalBtn} />}
 
           {/* Quality toggle: desktop only — accessible via FX settings panel on mobile */}
           {!isMobile && (

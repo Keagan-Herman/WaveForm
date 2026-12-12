@@ -3,11 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import { useReducedMotion } from 'framer-motion'
 import * as THREE from 'three'
 import { useVisualiserStore, type QualityLevel } from '@/stores/visualiserStore'
-import { usePlayerStore } from '@/stores/playerStore'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 import { SONG_SLOTS, SPECTRUM_BANDS, slotAt, type SongRecord } from '@/lib/songRecord'
 import { createLandscapeMap, syncLandscape, type LandscapeMap } from '@/lib/songLandscape'
-import { sampleSong } from './build/sampleSong'
+import { sampleSong, useBuildSourceId } from './build/sampleSong'
 
 /**
  * Landscape: the song lays down a mountain range as it plays. Time runs left to right, and each
@@ -154,7 +153,7 @@ const fragmentShader = /* glsl */ `
 
 export function SongLandscape({ accent }: { accent: AlbumColour }) {
   const quality = useVisualiserStore(state => state.quality)
-  const trackId = usePlayerStore(state => state.currentTrack?.id ?? null)
+  const trackId = useBuildSourceId()
   const reducedMotion = useReducedMotion() ?? false
   const groupRef = useRef<THREE.Group>(null)
   const live = useRef({ record: null as SongRecord | null, fade: 0, progress: 0, pulse: 0 })
