@@ -1,50 +1,33 @@
 import { useEffect, useRef } from 'react'
-import { useVisualiserStore, type VisualLayer } from '@/stores/visualiserStore'
+import { useVisualiserStore, type LayerKey, type VisualLayer } from '@/stores/visualiserStore'
 
-const SCENE_CONFIGS: Record<VisualLayer, Record<string, number>> = {
-  Ambient: {
-    orb: 0,
-    terrain: 1,
-    particles: 0.5,
-    presets: 0,
-    albumGravity: 1,
-    emberFlow: 0,
-  },
-  Energy: {
-    orb: 1,
-    terrain: 0,
-    particles: 1,
-    presets: 0,
-    albumGravity: 0,
-    emberFlow: 0,
-  },
-  Minimal: {
-    orb: 0,
-    terrain: 0,
-    particles: 0.2,
-    presets: 0,
-    albumGravity: 0,
-    emberFlow: 0,
-  },
-  Presets: {
-    orb: 0,
-    terrain: 0,
-    particles: 0,
-    presets: 1,
-    albumGravity: 0,
-    emberFlow: 0,
-  },
-  Ember: {
-    orb: 0,
-    terrain: 0,
-    particles: 0,
-    presets: 0,
-    albumGravity: 0,
-    emberFlow: 1,
-  },
+/** Every layer off; each scene below turns on what it shows. */
+const ALL_OFF: Record<LayerKey, number> = {
+  orb: 0,
+  terrain: 0,
+  particles: 0,
+  presets: 0,
+  albumGravity: 0,
+  emberFlow: 0,
+  ridgelines: 0,
+  flyover: 0,
+  tunnel: 0,
+  fluid: 0,
+  albumDissolve: 0,
 }
 
-type LayerKey = 'orb' | 'terrain' | 'particles' | 'presets' | 'albumGravity' | 'emberFlow'
+const SCENE_CONFIGS: Record<VisualLayer, Record<LayerKey, number>> = {
+  Ambient: { ...ALL_OFF, terrain: 1, particles: 0.5, albumGravity: 1 },
+  Energy: { ...ALL_OFF, orb: 1, particles: 1 },
+  Minimal: { ...ALL_OFF, particles: 0.2 },
+  Presets: { ...ALL_OFF, presets: 1 },
+  Ember: { ...ALL_OFF, emberFlow: 1 },
+  Ridgelines: { ...ALL_OFF, ridgelines: 1 },
+  Flyover: { ...ALL_OFF, flyover: 1 },
+  Tunnel: { ...ALL_OFF, tunnel: 1 },
+  Fluid: { ...ALL_OFF, fluid: 1 },
+  Album: { ...ALL_OFF, albumDissolve: 1 },
+}
 
 /** Fraction of the remaining distance covered per 60 fps frame (the original tuning). */
 const LERP_PER_FRAME = 0.02
@@ -59,13 +42,13 @@ export function useSceneManager() {
   const cycleVisualLayer = useVisualiserStore(state => state.cycleVisualLayer)
   const setAllLayerOpacities = useVisualiserStore(state => state.setAllLayerOpacities)
 
-  const targetOpacities = useRef<Record<string, number>>(SCENE_CONFIGS[visualLayer])
-  const currentOpacities = useRef<Record<string, number>>({ ...SCENE_CONFIGS[visualLayer] })
+  const targetOpacities = useRef<Record<LayerKey, number>>(SCENE_CONFIGS[visualLayer])
+  const currentOpacities = useRef<Record<LayerKey, number>>({ ...SCENE_CONFIGS[visualLayer] })
 
   // The store's default opacities don't match any scene, so sync it to the starting
   // scene once. Otherwise the first scene shows layers its config turns off.
   useEffect(() => {
-    setAllLayerOpacities({ ...currentOpacities.current } as Partial<Record<LayerKey, number>>)
+    setAllLayerOpacities({ ...currentOpacities.current })
   }, [setAllLayerOpacities])
 
   // Auto-cycle logic
@@ -95,7 +78,7 @@ export function useSceneManager() {
       if (frameIdRef.current !== null) cancelAnimationFrame(frameIdRef.current)
       frameIdRef.current = null
       currentOpacities.current = { ...targetOpacities.current }
-      setAllLayerOpacities({ ...targetOpacities.current } as Partial<Record<LayerKey, number>>)
+      setAllLayerOpacities({ ...targetOpacities.current })
       return
     }
 
@@ -112,7 +95,7 @@ export function useSceneManager() {
       const updates: Partial<Record<LayerKey, number>> = {}
       let hasChanges = false
 
-      for (const key of Object.keys(targetOpacities.current)) {
+      for (const key of Object.keys(targetOpacities.current) as LayerKey[]) {
         const target = targetOpacities.current[key]
         const current = currentOpacities.current[key]
         if (current === target) continue
@@ -120,7 +103,7 @@ export function useSceneManager() {
         const diff = target - current
         const next = Math.abs(diff) <= SNAP_EPSILON ? target : current + diff * lerpAmount
         currentOpacities.current[key] = next
-        updates[key as LayerKey] = next
+        updates[key] = next
         hasChanges = true
       }
 

@@ -85,8 +85,10 @@ describe('visualiserStore', () => {
     expect(useVisualiserStore.getState().visualLayer).toBe('Presets')
     store.cycleVisualLayer()
     expect(useVisualiserStore.getState().visualLayer).toBe('Ember')
-    store.cycleVisualLayer()
-    expect(useVisualiserStore.getState().visualLayer).toBe('Ambient')
+    for (const next of ['Ridgelines', 'Flyover', 'Tunnel', 'Fluid', 'Album', 'Ambient']) {
+      store.cycleVisualLayer()
+      expect(useVisualiserStore.getState().visualLayer).toBe(next)
+    }
   })
 
   it('should toggle fullscreen', () => {
@@ -124,5 +126,15 @@ describe('visualiserStore', () => {
     expect(state.albumGravityOpacity).toBe(1)
     expect(state.presetsOpacity).toBe(0)
     expect(state.emberFlowOpacity).toBe(0)
+  })
+
+  it('sets the opacity of the new modes by layer key', () => {
+    useVisualiserStore.getState().setAllLayerOpacities({ tunnel: 0.4, albumDissolve: 1 })
+    useVisualiserStore.getState().setLayerOpacity('fluid', 0.7)
+    const state = useVisualiserStore.getState()
+    expect(state.tunnelOpacity).toBe(0.4)
+    expect(state.albumDissolveOpacity).toBe(1)
+    expect(state.fluidOpacity).toBe(0.7)
+    expect(state.orbOpacity).toBe(1)
   })
 })
