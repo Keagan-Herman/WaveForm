@@ -75,6 +75,8 @@ interface VisualiserStore {
   midPower: number
   treblePower: number
   spectralFlux: number
+  /** 0 (all low end) to 1 (all treble); moves slowly. Used to shift colours. */
+  spectralCentroid: number
 
   // UI / Mode state
   visualLayer: VisualLayer
@@ -127,6 +129,7 @@ interface VisualiserStore {
     midPower: number
     treblePower: number
     spectralFlux: number
+    spectralCentroid?: number
   }) => void
   setVisualLayer: (layer: VisualLayer) => void
   cycleVisualLayer: () => void
@@ -172,6 +175,7 @@ export const useVisualiserStore = create<VisualiserStore>()(
         midPower: 0,
         treblePower: 0,
         spectralFlux: 0,
+        spectralCentroid: 0.4,
 
         visualLayer: 'Ambient',
         isFullscreen: false,
@@ -195,7 +199,8 @@ export const useVisualiserStore = create<VisualiserStore>()(
         vignetteEnabled: true,
         filmGrainEnabled: true,
         dofEnabled: false,
-        multisamplingEnabled: false,
+        // Now SMAA rather than MSAA, and cheap enough to be on by default
+        multisamplingEnabled: true,
 
         presets: [],
 

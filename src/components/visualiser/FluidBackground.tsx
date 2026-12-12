@@ -68,19 +68,24 @@ export function FluidBackground({ accent }: FluidBackgroundProps) {
     uTime: { value: 0 },
     uBass: { value: 0 },
     uColor: { value: new THREE.Color(accent.hex) },
-    uSecondary: { value: new THREE.Color(accent.palette.secondary) },
+    // The cover's second colour, not a tint of the first, so two-colour covers show both
+    uSecondary: { value: new THREE.Color(accent.swatches[1]) },
   })
 
   useEffect(() => {
     uniforms.current.uColor.value.set(accent.hex)
-    uniforms.current.uSecondary.value.set(accent.palette.secondary)
-  }, [accent.hex, accent.palette.secondary])
+    uniforms.current.uSecondary.value.set(accent.swatches[1])
+  }, [accent.hex, accent.swatches])
 
   useFrame(state => {
     if (!meshRef.current) return
     const { bassPower } = useVisualiserStore.getState()
     uniforms.current.uTime.value = state.clock.elapsedTime
-    uniforms.current.uBass.value = THREE.MathUtils.lerp(uniforms.current.uBass.value, bassPower, 0.1)
+    uniforms.current.uBass.value = THREE.MathUtils.lerp(
+      uniforms.current.uBass.value,
+      bassPower,
+      0.1
+    )
   })
 
   return (
