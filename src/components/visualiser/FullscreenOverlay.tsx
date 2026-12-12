@@ -38,6 +38,7 @@ import { AlbumDissolve } from './AlbumDissolve'
 import { FluidField } from './fluid/FluidField'
 import { AttractorField } from './AttractorField'
 import { SongTree } from './SongTree'
+import { SongLandscape } from './SongLandscape'
 import { ButterchurnVisualiser, type ButterchurnHandle } from './ButterchurnVisualiser'
 import { PresetInfoStrip } from './PresetInfoStrip'
 import { ButterchurnTexture } from './ButterchurnTexture'
@@ -95,6 +96,7 @@ function FullscreenScene({
   const showAlbumDissolve = useVisualiserStore(state => state.albumDissolveOpacity > 0)
   const showAttractor = useVisualiserStore(state => state.attractorOpacity > 0)
   const showSongTree = useVisualiserStore(state => state.songTreeOpacity > 0)
+  const showSongLandscape = useVisualiserStore(state => state.songLandscapeOpacity > 0)
 
   // FX state
   const bloomEnabled = useVisualiserStore(state => state.bloomEnabled)
@@ -218,6 +220,7 @@ function FullscreenScene({
       {showAlbumDissolve && <AlbumDissolve accent={accent} />}
       {showAttractor && <AttractorField accent={accent} />}
       {showSongTree && <SongTree accent={accent} />}
+      {showSongLandscape && <SongLandscape accent={accent} />}
 
       {showAlbumGravity && albumLayout.map(album => <AlbumMesh key={album.albumId} {...album} />)}
 

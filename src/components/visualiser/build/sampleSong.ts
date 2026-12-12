@@ -1,6 +1,12 @@
 import { audioEngine } from '@/audio/AudioEngine'
 import { useVisualiserStore } from '@/stores/visualiserStore'
-import { recordFrame, songProgress, songRecordFor, type SongRecord } from '@/lib/songRecord'
+import {
+  SPECTRUM_BANDS,
+  recordFrame,
+  songProgress,
+  songRecordFor,
+  type SongRecord,
+} from '@/lib/songRecord'
 
 /**
  * Shared by the build-up modes. Call once per frame from useFrame: it returns the current
@@ -12,6 +18,21 @@ import { recordFrame, songProgress, songRecordFor, type SongRecord } from '@/lib
  */
 
 const SAME_FRAME_MS = 4
+const bands = new Float32Array(SPECTRUM_BANDS)
+
+/** Fold the 128 display bars (0 to 255, log spaced) into SPECTRUM_BANDS values from 0 to 1 */
+function readBands(): Float32Array {
+  const bars = audioEngine.getFrequencyData()
+  const per = bars.length / SPECTRUM_BANDS
+  for (let b = 0; b < SPECTRUM_BANDS; b++) {
+    const from = Math.floor(b * per)
+    const to = Math.max(from + 1, Math.floor((b + 1) * per))
+    let sum = 0
+    for (let i = from; i < to; i++) sum += bars[i]
+    bands[b] = sum / ((to - from) * 255)
+  }
+  return bands
+}
 const lastSample = new WeakMap<SongRecord, { at: number; beat: boolean }>()
 
 export interface SongSample {
@@ -44,7 +65,8 @@ export function sampleSong(trackId: string | number | null): SongSample | null {
           flux: spectralFlux,
           centroid: spectralCentroid,
         },
-        beat && !(last?.beat ?? false)
+        beat && !(last?.beat ?? false),
+        readBands()
       )
     }
     lastSample.set(record, { at: now, beat })
