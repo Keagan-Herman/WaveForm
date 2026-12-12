@@ -10,11 +10,14 @@
  * track's own seed. The object still builds through that part, and the same track always
  * builds the same way through it.
  *
- * Small numbers only: five floats and a beat count per slot, never raw audio.
+ * Small numbers only: a few floats, a beat count and a 24-band spectrum per slot, never raw
+ * audio.
  */
 
 /** Slots across a song. A 30 second preview gives about eight a second. */
 export const SONG_SLOTS = 240
+/** Frequency bands kept per slot, low to high, each 0 to 1 */
+export const SPECTRUM_BANDS = 24
 
 export interface SlotFeatures {
   bass: number
@@ -39,6 +42,10 @@ export interface SongRecord {
   flux: Float32Array
   centroid: Float32Array
   beats: Uint16Array
+  /** SONG_SLOTS rows of SPECTRUM_BANDS running averages */
+  spectrum: Float32Array
+  /** Frames that carried a spectrum, per slot */
+  spectrumFrames: Uint16Array
 }
 
 export interface LiveFeatures {
@@ -83,6 +90,8 @@ export function createSongRecord(trackId: string | number): SongRecord {
     flux: new Float32Array(SONG_SLOTS),
     centroid: new Float32Array(SONG_SLOTS),
     beats: new Uint16Array(SONG_SLOTS),
+    spectrum: new Float32Array(SONG_SLOTS * SPECTRUM_BANDS),
+    spectrumFrames: new Uint16Array(SONG_SLOTS),
   }
 }
 
@@ -103,14 +112,27 @@ const MAX_FRAMES_PER_SLOT = 60000
 /**
  * Add one frame of live features to the slot at this point in the song. A slot keeps a running
  * average, so it is the same at 30 or 144 frames a second. A new beat adds one to its count.
+ * The spectrum, when given, holds SPECTRUM_BANDS values from 0 to 1.
  */
 export function recordFrame(
   record: SongRecord,
   progress: number,
   live: LiveFeatures,
-  newBeat: boolean
+  newBeat: boolean,
+  spectrum?: ArrayLike<number>
 ): void {
   const i = slotAt(progress)
+  if (spectrum && spectrum.length >= SPECTRUM_BANDS) {
+    const sn = record.spectrumFrames[i]
+    if (sn < MAX_FRAMES_PER_SLOT) {
+      const sw = 1 / (sn + 1)
+      const row = i * SPECTRUM_BANDS
+      for (let b = 0; b < SPECTRUM_BANDS; b++) {
+        record.spectrum[row + b] += (spectrum[b] - record.spectrum[row + b]) * sw
+      }
+      record.spectrumFrames[i] = sn + 1
+    }
+  }
   const n = record.frames[i]
   if (n >= MAX_FRAMES_PER_SLOT) return
   const w = 1 / (n + 1)
@@ -147,13 +169,51 @@ export function readSlot(record: SongRecord, index: number, out: SlotFeatures): 
   return out
 }
 
+/**
+ * A slot's spectrum, low band first. A slot heard without a spectrum, or skipped, gets a shape
+ * made from its bass, mid and treble (and, when skipped, the track's seed).
+ */
+export function readSlotSpectrum(
+  record: SongRecord,
+  index: number,
+  out: Float32Array
+): Float32Array {
+  const i = Math.min(SONG_SLOTS - 1, Math.max(0, index))
+  if (record.spectrumFrames[i] > 0) {
+    out.set(record.spectrum.subarray(i * SPECTRUM_BANDS, (i + 1) * SPECTRUM_BANDS))
+    return out
+  }
+  const f = readSlot(record, i, scratchSlot)
+  const rand = seededRandom(record.seed ^ Math.imul(i + 7, 0x85ebca6b))
+  for (let b = 0; b < SPECTRUM_BANDS; b++) {
+    const t = b / (SPECTRUM_BANDS - 1)
+    // Bass, mid and treble as three soft humps across the bands
+    const level =
+      f.bass * Math.exp(-((t - 0.1) ** 2) / 0.02) +
+      f.mid * Math.exp(-((t - 0.45) ** 2) / 0.04) +
+      f.treble * Math.exp(-((t - 0.85) ** 2) / 0.03)
+    out[b] = Math.min(1, level * (0.85 + rand() * 0.3))
+  }
+  return out
+}
+
 export function emptySlot(): SlotFeatures {
   return { bass: 0, mid: 0, treble: 0, flux: 0, centroid: 0, beats: 0, heard: false }
 }
 
+const scratchSlot: SlotFeatures = {
+  bass: 0,
+  mid: 0,
+  treble: 0,
+  flux: 0,
+  centroid: 0,
+  beats: 0,
+  heard: false,
+}
+
 /**
  * Recordings kept for this session, so switching between build-up modes, or away and back,
- * keeps what was heard. Only the most recent few tracks are kept; each is about 6 KB.
+ * keeps what was heard. Only the most recent few tracks are kept; each is about 30 KB.
  */
 const KEEP = 8
 const records = new Map<string, SongRecord>()

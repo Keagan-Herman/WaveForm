@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   SONG_SLOTS,
+  SPECTRUM_BANDS,
+  readSlotSpectrum,
   createSongRecord,
   emptySlot,
   readSlot,
@@ -51,5 +53,19 @@ describe('songRecord', () => {
     expect(songRecordFor('keep')).toBe(first)
     for (let i = 0; i < 20; i++) songRecordFor(`other-${i}`)
     expect(songRecordFor('keep')).not.toBe(first)
+  })
+  it('averages a spectrum per slot, and shapes one for a slot heard without it', () => {
+    const r = createSongRecord('spec')
+    recordFrame(r, 0.2, live(0.5), false, new Float32Array(SPECTRUM_BANDS).fill(0.2))
+    recordFrame(r, 0.2, live(0.5), false, new Float32Array(SPECTRUM_BANDS).fill(0.6))
+    const out = new Float32Array(SPECTRUM_BANDS)
+    readSlotSpectrum(r, slotAt(0.2), out)
+    expect(out[0]).toBeCloseTo(0.4)
+    expect(out[SPECTRUM_BANDS - 1]).toBeCloseTo(0.4)
+
+    recordFrame(r, 0.6, { bass: 0.9, mid: 0.1, treble: 0, flux: 0, centroid: 0.2 }, false)
+    readSlotSpectrum(r, slotAt(0.6), out)
+    expect(out[1]).toBeGreaterThan(out[SPECTRUM_BANDS - 2])
+    for (const v of out) expect(v >= 0 && v <= 1).toBe(true)
   })
 })
