@@ -8,6 +8,12 @@ Waveform is a browser-based music player and visualiser built on the Deezer publ
 
 ---
 
+## What it is
+A browser-based music discovery player and visualiser built on the Deezer public API. It plays 30-second previews while the interface reacts to the audio with beat detection, frequency analysis, 3D visuals and album-art colour theming. Local MP3 and WAV files can be dragged in too.
+
+## Who it is for
+Music fans who want to browse and listen with a visual layer, and developers or recruiters looking at a frontend project that uses the Web Audio API, Three.js and WebGL.
+
 ## 🖼️ Gallery
 
 | Search & Discovery | Real-time Playback |
