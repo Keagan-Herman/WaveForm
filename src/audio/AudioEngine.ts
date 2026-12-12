@@ -42,6 +42,7 @@ export class AudioEngine {
   private analyser: AnalyserNode | null = null
   private source: MediaElementAudioSourceNode | null = null
   private spectrumAnalyser: AnalyserNode | null = null
+  private element: HTMLAudioElement | null = null
   private _isInitialised = false
 
   // Reusable buffers to avoid allocations in the hot path
@@ -92,6 +93,7 @@ export class AudioEngine {
     this.spectrumAnalyser.minDecibels = MIN_DB
     this.spectrumAnalyser.maxDecibels = MAX_DB
 
+    this.element = audioElement
     this.source = this.context.createMediaElementSource(audioElement)
     this.source.connect(this.analyser)
     this.source.connect(this.spectrumAnalyser)
@@ -182,6 +184,17 @@ export class AudioEngine {
     // @ts-expect-error - Web Audio API expects Uint8Array<ArrayBuffer>
     this.analyser.getByteTimeDomainData(this.waveBuffer)
     return this.waveBuffer
+  }
+
+  /**
+   * Where playback is and how long the loaded audio really is, read straight from the element
+   * so a visual can follow it every frame. A Deezer preview's duration is its 30 seconds, not
+   * the full song's. Null until the engine is initialised or while no audio is loaded.
+   */
+  getPlayback(): { time: number; duration: number; playing: boolean } | null {
+    const el = this.element
+    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return null
+    return { time: el.currentTime, duration: el.duration, playing: !el.paused && !el.ended }
   }
 
   get isInitialised(): boolean {
