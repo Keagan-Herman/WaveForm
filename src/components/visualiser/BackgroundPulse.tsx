@@ -11,6 +11,8 @@ export function BackgroundPulse({ accent }: BackgroundPulseProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const patternRef = useRef<HTMLDivElement>(null)
   const accentRef = useRef(accent)
+  const lastHueRef = useRef<number | null>(null)
+  const hasGlowRef = useRef(false)
 
   useEffect(() => {
     accentRef.current = accent
@@ -21,20 +23,28 @@ export function BackgroundPulse({ accent }: BackgroundPulseProps) {
     const p = patternRef.current
     if (!el || !p) return
 
-    const { bassPower, beat } = useVisualiserStore.getState()
+    const { bassPower, beat, isFullscreen } = useVisualiserStore.getState()
+    // Hidden behind the fullscreen overlay, so skip the per-frame style writes and repaints
+    if (isFullscreen) return
+
     const { h } = accentRef.current
 
     // Subtle Japanese/Rams background: Deep base with a very faint, slow organic pulse
-    // and a reactive "glow" only on beat.
-    el.style.backgroundColor = `hsla(${h}, 10%, 4%, 1)`
+    // and a reactive "glow" only on beat. Only write the base colour when the hue changes.
+    if (lastHueRef.current !== h) {
+      lastHueRef.current = h
+      el.style.backgroundColor = `hsla(${h}, 10%, 4%, 1)`
+    }
 
     // Klimt-inspired reactive pattern opacity
     p.style.opacity = (0.02 + bassPower * 0.08).toString()
 
     if (beat) {
       el.style.boxShadow = `inset 0 0 ${20 + bassPower * 100}px hsla(${h}, 50%, 40%, ${0.05 + bassPower * 0.1})`
-    } else {
+      hasGlowRef.current = true
+    } else if (hasGlowRef.current) {
       el.style.boxShadow = 'none'
+      hasGlowRef.current = false
     }
   }
 

@@ -57,8 +57,18 @@ export const ButterchurnVisualiser = forwardRef<ButterchurnHandle, ButterchurnVi
       },
     }))
 
+    // Read the latest opacity inside the render loop. The loop is created once, so reading
+    // the prop directly would keep the value from the first render forever.
+    const opacityRef = useRef(opacity)
     useEffect(() => {
-      if (!isPlaying || hasInitialisedRef.current) return
+      opacityRef.current = opacity
+    }, [opacity])
+    const isVisible = opacity > 0
+
+    // Create the visualizer lazily: only once audio is playing and the Presets layer is
+    // actually fading in. Butterchurn owns a second WebGL context, so skip it otherwise.
+    useEffect(() => {
+      if (!isPlaying || !isVisible || hasInitialisedRef.current) return
 
       const audioContext = audioEngine.audioContext
       const canvas = canvasRef.current
@@ -91,19 +101,24 @@ export const ButterchurnVisualiser = forwardRef<ButterchurnHandle, ButterchurnVi
       visualizerRef.current = { visualizer, presets: keys, allPresets: presets }
       loadPresetAtIndex(0, 0)
 
+      if (onCanvasReady && canvas) onCanvasReady(canvas)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPlaying, isVisible])
+
+    // One render loop for the component's lifetime. It only draws while the layer is
+    // visible, and it survives pause/resume (the old loop was cancelled on pause and
+    // never restarted).
+    useEffect(() => {
       const render = () => {
-        if (opacity > 0) visualizer.render()
+        const current = visualizerRef.current
+        if (current && opacityRef.current > 0) current.visualizer.render()
         frameIdRef.current = requestAnimationFrame(render)
       }
-      render()
-
-      if (onCanvasReady && canvas) onCanvasReady(canvas)
-
+      frameIdRef.current = requestAnimationFrame(render)
       return () => {
         if (frameIdRef.current) cancelAnimationFrame(frameIdRef.current)
       }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isPlaying])
+    }, [])
 
     useEffect(() => {
       if (visualizerRef.current && width && height) {

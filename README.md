@@ -24,7 +24,7 @@ Music fans who want to browse and listen with a visual layer, and developers or 
 | --- | --- |
 | ![Ambient](src/assets/screenshots/fullscreen.png) | ![Energy](src/assets/screenshots/layer_energy.png) |
 
-**[Live Demo](https://waveform-music.vercel.app/)** · **[Technical Brief](#technical-achievements)**
+**[Live Demo](https://wave-form-seven.vercel.app/)** · **[Technical Brief](#technical-achievements)**
 
 ---
 

@@ -6,7 +6,41 @@
  */
 
 import { create } from 'zustand'
-import { persist, subscribeWithSelector } from 'zustand/middleware'
+import {
+  createJSONStorage,
+  persist,
+  subscribeWithSelector,
+  type StateStorage,
+} from 'zustand/middleware'
+
+/**
+ * localStorage wrapper that skips writes when the persisted slice has not changed.
+ *
+ * persist() serialises and writes on every set() call, and setAudioData() and the
+ * scene manager call set() every frame. Without this, the app writes to localStorage
+ * around 60 times a second even though the persisted settings almost never change.
+ */
+function createDedupedLocalStorage(): StateStorage {
+  // Touch localStorage here so createJSONStorage disables persistence when it is unavailable.
+  const storage = window.localStorage
+  const lastWritten = new Map<string, string>()
+  return {
+    getItem: name => {
+      const value = storage.getItem(name)
+      if (value !== null) lastWritten.set(name, value)
+      return value
+    },
+    setItem: (name, value) => {
+      if (lastWritten.get(name) === value) return
+      lastWritten.set(name, value)
+      storage.setItem(name, value)
+    },
+    removeItem: name => {
+      lastWritten.delete(name)
+      storage.removeItem(name)
+    },
+  }
+}
 
 export type VisualLayer = 'Ambient' | 'Energy' | 'Minimal' | 'Presets' | 'Ember'
 export type QualityLevel = 'Low' | 'Medium' | 'Epic'
@@ -298,6 +332,7 @@ export const useVisualiserStore = create<VisualiserStore>()(
       }),
       {
         name: 'visualiser-settings',
+        storage: createJSONStorage(() => createDedupedLocalStorage()),
         partialize: state => ({
           quality: state.quality,
           visualLayer: state.visualLayer,
