@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useCallback } from 'react'
 import { audioEngine } from '@/audio/AudioEngine'
-import { BeatDetector } from '@/audio/BeatDetector'
+import { AudioFeatures } from '@/audio/AudioFeatures'
 import { useVisualiserStore } from '@/stores/visualiserStore'
 
 // ─── Module-level shared loop ─────────────────────────────────────────────
@@ -19,9 +19,9 @@ type FrameCallback = (freqData: Uint8Array, waveData: Uint8Array) => void
 
 const subscribers = new Map<symbol, FrameCallback>()
 let animFrameId: number | null = null
-const beatDetector = new BeatDetector()
+const features = new AudioFeatures()
 
-function tick() {
+function tick(now: number) {
   if (subscribers.size === 0) {
     animFrameId = null
     return
@@ -34,27 +34,8 @@ function tick() {
   // escape hatch for imperative / non-React contexts
   const { setAudioData } = useVisualiserStore.getState()
 
-  const { beat, confidence, bassEnergy, bpm, spectralFlux } = beatDetector.detect(freqData)
-
-  // Mid band: bins 20–59 (~400–2400 Hz)
-  let midTotal = 0
-  for (let i = 20; i < 60; i++) midTotal += freqData[i]
-  const midPower = midTotal / (40 * 255)
-
-  // Treble band: bins 70–109 (~2800–8500 Hz)
-  let trebleTotal = 0
-  for (let i = 70; i < 110; i++) trebleTotal += freqData[i]
-  const treblePower = trebleTotal / (40 * 255)
-
-  setAudioData({
-    beat,
-    beatConfidence: confidence,
-    bassPower: bassEnergy,
-    bpm,
-    midPower,
-    treblePower,
-    spectralFlux,
-  })
+  // Bands in Hz and beat detection, on the unsmoothed high-resolution spectrum
+  setAudioData(features.update(audioEngine.getSpectrumDb(), audioEngine.sampleRate, now))
 
   subscribers.forEach(cb => cb(freqData, waveData))
 
@@ -107,7 +88,7 @@ export function useAudioAnalyser(callbacks: AnalyserCallbacks = {}) {
 
     if (subscribers.size === 0) {
       stopSharedLoop()
-      beatDetector.reset()
+      features.reset()
     }
   }, [])
 

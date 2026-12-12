@@ -1,115 +1,131 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { BeatDetector } from './BeatDetector'
+import { BeatDetector, foldBpm } from './BeatDetector'
+import { hzToBin } from './spectrum'
+
+const SAMPLE_RATE = 44100
+const BINS = 1024
+const FRAME_MS = 1000 / 60
+
+function quietSpectrum(db = -90) {
+  return new Float32Array(BINS).fill(db)
+}
+
+/** A spectrum with energy between lowHz and highHz. */
+function withBand(base: Float32Array, lowHz: number, highHz: number, db: number) {
+  const out = new Float32Array(base)
+  const from = hzToBin(lowHz, SAMPLE_RATE, BINS)
+  const to = hzToBin(highHz, SAMPLE_RATE, BINS)
+  for (let i = from; i <= to; i++) out[i] = db
+  return out
+}
 
 describe('BeatDetector', () => {
   let detector: BeatDetector
+  let time: number
+
+  const frame = (spectrum: Float32Array, ms = FRAME_MS) => {
+    time += ms
+    return detector.detect(spectrum, SAMPLE_RATE, time)
+  }
 
   beforeEach(() => {
     detector = new BeatDetector()
+    time = 0
   })
 
-  it('should initialize with default values', () => {
-    expect(detector).toBeDefined()
+  it('reports no beat on silence', () => {
+    const silence = quietSpectrum()
+    for (let i = 0; i < 120; i++) expect(frame(silence).beat).toBe(false)
   })
 
-  it('should return 0 bassEnergy when input is silent', () => {
-    const data = new Uint8Array(128).fill(0)
-    const result = detector.detect(data)
-    expect(result.bassEnergy).toBe(0)
-    expect(result.beat).toBe(false)
-  })
-
-  it('should calculate bassEnergy correctly', () => {
-    const data = new Uint8Array(128).fill(0)
-    // Fill first 10 bins (bass range) with 255
-    for (let i = 0; i < 10; i++) data[i] = 255
-    const result = detector.detect(data)
-    expect(result.bassEnergy).toBe(1)
-  })
-
-  it('should detect a beat on sudden energy increase', () => {
-    // 1. Prime with silence to build history
-    const silence = new Uint8Array(128).fill(0)
-    for (let i = 0; i < 50; i++) {
-      detector.detect(silence)
-    }
-
-    // 2. Sudden loud bass burst
-    const loud = new Uint8Array(128).fill(0)
-    for (let i = 0; i < 10; i++) loud[i] = 200
-
-    const result = detector.detect(loud)
+  it('detects a kick after quiet history', () => {
+    const quiet = quietSpectrum()
+    for (let i = 0; i < 60; i++) frame(quiet)
+    const result = frame(withBand(quiet, 40, 180, -35))
     expect(result.beat).toBe(true)
     expect(result.confidence).toBeGreaterThan(0)
   })
 
-  it('should calculate approximate BPM after multiple beats', async () => {
-    // We'll use real time but with longer waits to ensure accuracy in the browser environment
-    const silence = new Uint8Array(128).fill(0)
-    const beat = new Uint8Array(128).fill(255)
-
-    // Helper to simulate a frame
-    const process = (data: Uint8Array) => detector.detect(data)
-
-    // Initial prime
-    for (let i = 0; i < 50; i++) process(silence)
-
-    // First beat
-    process(beat)
-
-    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-    // 120 BPM = 500ms intervals
-    await wait(500)
-    process(beat)
-
-    await wait(500)
-    process(beat)
-
-    await wait(500)
-    const result = process(beat)
-
-    // Allow more wiggle room for real-time variations in sandbox
-    expect(result.bpm).toBeGreaterThan(80)
-    expect(result.bpm).toBeLessThan(150)
+  it('does not fire on a steady loud bass note', () => {
+    const held = withBand(quietSpectrum(), 40, 180, -35)
+    for (let i = 0; i < 60; i++) frame(quietSpectrum())
+    frame(held) // the attack can be a beat
+    let later = 0
+    for (let i = 0; i < 60; i++) if (frame(held).beat) later++
+    expect(later).toBe(0)
   })
 
-  it('should reset state correctly', () => {
-    const beat = new Uint8Array(128).fill(255)
-    detector.detect(beat)
-    detector.reset()
-
-    const silentResult = detector.detect(new Uint8Array(128).fill(0))
-    expect(silentResult.beat).toBe(false)
-    expect(silentResult.bpm).toBe(0)
+  it('ignores a vocal-range rise for kick purposes when it is small', () => {
+    const quiet = quietSpectrum(-60)
+    for (let i = 0; i < 60; i++) frame(quiet)
+    // A gentle 4 dB swell around 1 kHz should not count as a beat
+    expect(frame(withBand(quiet, 800, 1200, -56)).beat).toBe(false)
   })
 
-  it('should expose spectralFlux as a 0–1 normalized value', () => {
-    const data = new Uint8Array(128).fill(0)
-    const result = detector.detect(data)
-    expect(result.spectralFlux).toBeGreaterThanOrEqual(0)
-    expect(result.spectralFlux).toBeLessThanOrEqual(1)
+  it('applies a refractory period so one kick fires once', () => {
+    const quiet = quietSpectrum()
+    for (let i = 0; i < 60; i++) frame(quiet)
+    expect(frame(withBand(quiet, 40, 180, -50)).beat).toBe(true)
+    // An even bigger rise 30 ms later is inside the refractory window
+    expect(frame(withBand(quiet, 40, 180, -30), 30).beat).toBe(false)
   })
 
-  it('should return higher spectralFlux on large spectral change', () => {
-    const silence = new Uint8Array(128).fill(0)
-    detector.detect(silence)
-    // Sudden full-spectrum burst
-    const loud = new Uint8Array(128).fill(200)
-    const result = detector.detect(loud)
-    expect(result.spectralFlux).toBeGreaterThan(0.1)
-  })
-
-  it('should accumulate history without Array.shift allocations', () => {
-    // Drive well past windowSize (43) to exercise the circular buffer wrap
-    const silence = new Uint8Array(128).fill(0)
-    for (let i = 0; i < 100; i++) {
-      detector.detect(silence)
+  it('behaves the same at 60 and 120 fps', () => {
+    const run = (frameMs: number) => {
+      detector = new BeatDetector()
+      time = 0
+      const quiet = quietSpectrum()
+      const kick = withBand(quiet, 40, 180, -35)
+      let beats = 0
+      // Two seconds at 120 BPM: a kick every 500 ms, one frame long
+      for (let t = 0; t < 4000; t += frameMs) {
+        const isKick = t >= 1000 && Math.floor(t / 500) !== Math.floor((t - frameMs) / 500)
+        if (frame(isKick ? kick : quiet, frameMs).beat) beats++
+      }
+      return beats
     }
-    // Should not throw and should still detect beats correctly after wrap
-    const loud = new Uint8Array(128).fill(0)
-    for (let i = 0; i < 10; i++) loud[i] = 220
-    const result = detector.detect(loud)
-    expect(result.bassEnergy).toBeGreaterThan(0)
+    expect(run(1000 / 60)).toBe(run(1000 / 120))
+  })
+
+  it('estimates 120 BPM from kicks 500 ms apart', () => {
+    const quiet = quietSpectrum()
+    const kick = withBand(quiet, 40, 180, -35)
+    let bpm = 0
+    for (let t = 0; t < 8000; t += FRAME_MS) {
+      const isKick = t >= 1000 && Math.floor(t / 500) !== Math.floor((t - FRAME_MS) / 500)
+      bpm = frame(isKick ? kick : quiet).bpm
+    }
+    expect(bpm).toBeGreaterThan(115)
+    expect(bpm).toBeLessThan(125)
+  })
+
+  it('folds a 60 BPM pulse up into range', () => {
+    expect(foldBpm(60)).toBe(120)
+    expect(foldBpm(240)).toBe(120)
+    expect(foldBpm(0)).toBe(0)
+  })
+
+  it('uses a tempo hint until onsets say otherwise', () => {
+    detector.setTempoHint(128)
+    expect(frame(quietSpectrum()).bpm).toBe(128)
+  })
+
+  it('reports spectralFlux between 0 and 1, higher on a full-band burst', () => {
+    const quiet = quietSpectrum()
+    const first = frame(quiet)
+    expect(first.spectralFlux).toBe(0)
+    const burst = frame(quietSpectrum(-35))
+    expect(burst.spectralFlux).toBeGreaterThan(0.5)
+    expect(burst.spectralFlux).toBeLessThanOrEqual(1)
+  })
+
+  it('resets state', () => {
+    const quiet = quietSpectrum()
+    for (let i = 0; i < 60; i++) frame(quiet)
+    frame(withBand(quiet, 40, 180, -35))
+    detector.reset()
+    const result = frame(quiet)
+    expect(result.beat).toBe(false)
+    expect(result.bpm).toBe(0)
   })
 })
