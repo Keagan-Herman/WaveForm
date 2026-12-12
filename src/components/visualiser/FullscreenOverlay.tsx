@@ -30,6 +30,7 @@ import { SceneController } from './SceneController'
 import { ButterchurnVisualiser, type ButterchurnHandle } from './ButterchurnVisualiser'
 import { PresetInfoStrip } from './PresetInfoStrip'
 import { ButterchurnTexture } from './ButterchurnTexture'
+import { SceneDissolve } from './effects/SceneDissolve'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useShareableURL } from '@/hooks/useShareableURL'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
@@ -204,7 +205,9 @@ function FullscreenScene({
                     height={480}
                   />,
                 ]
-              : []
+              : [],
+            // Last, so it blends finished frames (after bloom and the rest)
+            [<SceneDissolve key="dissolve" edgeColor={accent.palette.accent} />]
           )}
         </EffectComposer>
       )}
