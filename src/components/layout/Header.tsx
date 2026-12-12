@@ -1,6 +1,7 @@
 import React from 'react'
 import { motion, type Variants } from 'framer-motion'
-import { useVisualiserStore, VISUAL_LAYERS } from '@/stores/visualiserStore'
+import { useVisualiserStore } from '@/stores/visualiserStore'
+import { ModeMenu } from './ModeMenu'
 import { useWindowWidth } from '@/hooks/useWindowWidth'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 
@@ -22,8 +23,6 @@ export function Header({
   const toggleFullscreen = useVisualiserStore(state => state.toggleFullscreen)
   const isLowQuality = useVisualiserStore(state => state.isLowQuality)
   const setQuality = useVisualiserStore(state => state.setQuality)
-  const cycleVisualLayer = useVisualiserStore(state => state.cycleVisualLayer)
-  const setVisualLayer = useVisualiserStore(state => state.setVisualLayer)
   const toggleShortcutsLegend = useVisualiserStore(state => state.toggleShortcutsLegend)
 
   const windowWidth = useWindowWidth()
@@ -51,27 +50,7 @@ export function Header({
         </motion.h1>
       </div>
 
-      {/* Mode tabs, desktop only. They scroll sideways if the window is too narrow for all ten. */}
-      {!isMobile && (
-        <div style={styles.modeTabs} role="tablist" aria-label="Visual mode">
-          {VISUAL_LAYERS.map(layer => (
-            <button
-              key={layer}
-              role="tab"
-              aria-selected={visualLayer === layer}
-              onClick={() => setVisualLayer(layer)}
-              style={{
-                ...styles.modeTab,
-                color: visualLayer === layer ? accent.hex : 'inherit',
-                borderBottomColor: visualLayer === layer ? accent.hex : 'transparent',
-                opacity: visualLayer === layer ? 1 : 0.45,
-              }}
-            >
-              {layer}
-            </button>
-          ))}
-        </div>
-      )}
+      {!isMobile && <ModeMenu accent={accent} visualLayer={visualLayer} />}
 
       <div style={styles.right}>
         <div style={styles.controls}>
@@ -102,24 +81,7 @@ export function Header({
             </button>
           )}
 
-          {/* Cycle visual mode — mobile only (desktop uses the tabs above) */}
-          {isMobile && (
-            <button
-              onClick={cycleVisualLayer}
-              title="Cycle visual mode"
-              style={{
-                ...styles.functionalBtn,
-                color: accent.hex,
-                borderColor: `${accent.hex}40`,
-                background: `${accent.hex}10`,
-                minWidth: 0,
-                padding: '0.35rem 0.6rem',
-              }}
-            >
-              <span style={{ letterSpacing: '0.05em' }}>{visualLayer}</span>
-              <span style={{ opacity: 0.5, marginLeft: '0.3rem', fontSize: '0.7rem' }}>↻</span>
-            </button>
-          )}
+          {isMobile && <ModeMenu accent={accent} visualLayer={visualLayer} compact />}
 
           <button
             onClick={toggleShortcutsLegend}
@@ -143,7 +105,7 @@ export function Header({
               fontWeight: 700,
             }}
           >
-            {isMobile ? 'Enter' : `Enter ${visualLayer}`}
+            {isMobile ? 'Enter' : 'Full screen'}
           </button>
         </div>
       </div>
@@ -193,29 +155,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '2px',
     backgroundColor: 'rgba(255,255,255,0.03)',
     transition: 'background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease',
-    whiteSpace: 'nowrap',
-  },
-  modeTabs: {
-    display: 'flex',
-    alignItems: 'stretch',
-    height: '100%',
-    gap: '0',
-    flex: '0 1 auto',
-    minWidth: 0,
-    overflowX: 'auto',
-    scrollbarWidth: 'none',
-  },
-  modeTab: {
-    fontSize: '0.6rem',
-    textTransform: 'uppercase',
-    letterSpacing: '0.12em',
-    padding: '0 0.7rem',
-    background: 'none',
-    border: 'none',
-    borderBottom: '2px solid transparent',
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-    transition: 'color 0.2s ease, opacity 0.2s ease, border-bottom-color 0.2s ease',
     whiteSpace: 'nowrap',
   },
 }

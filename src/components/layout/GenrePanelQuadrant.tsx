@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { GenrePanel } from '../library/GenrePanel'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 import type { DeezerTrack } from '@/types/track'
@@ -7,22 +7,30 @@ interface GenrePanelQuadrantProps {
   tracks: DeezerTrack[]
   accent: AlbumColour
   onFilteredTracksChange: (ids: string[] | null) => void
+  onAvailabilityChange: (available: boolean) => void
 }
 
 export function GenrePanelQuadrant({
   tracks,
   accent,
   onFilteredTracksChange,
+  onAvailabilityChange,
 }: GenrePanelQuadrantProps) {
+  const hasTracks = tracks.length > 0
+
+  useEffect(() => {
+    if (!hasTracks) onAvailabilityChange(false)
+  }, [hasTracks, onAvailabilityChange])
+
   return (
     <div style={{ ...styles.quadrant, overflowY: 'auto' }}>
-      <div style={styles.quadLabel}>Genre Map</div>
       <div style={styles.genreInner}>
-        {tracks.length > 0 ? (
+        {hasTracks ? (
           <GenrePanel
             tracks={tracks}
             width={680}
             onFilteredTracksChange={onFilteredTracksChange}
+            onAvailabilityChange={onAvailabilityChange}
             accent={accent}
           />
         ) : (
@@ -44,15 +52,6 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     overflow: 'hidden',
     position: 'relative',
-  },
-  quadLabel: {
-    fontSize: '0.65rem',
-    letterSpacing: '0.22em',
-    textTransform: 'uppercase',
-    opacity: 0.55,
-    padding: '0.5rem 1rem 0.25rem',
-    flexShrink: 0,
-    fontFamily: 'monospace',
   },
   genreInner: {
     flex: 1,

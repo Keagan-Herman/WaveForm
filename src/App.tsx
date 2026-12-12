@@ -234,6 +234,8 @@ function Waveform() {
 
   const [searchTracks, setSearchTracks] = useState<DeezerTrack[]>([])
   const [filteredTrackIds, setFilteredTrackIds] = useState<string[] | null>(null)
+  // The genre map only takes space once it has something to show.
+  const [genreMapReady, setGenreMapReady] = useState(false)
   const [hasIntroPlayed, setHasIntroPlayed] = useState(() => {
     if (typeof sessionStorage === 'undefined') return false
     return !!sessionStorage.getItem('waveform_intro_played')
@@ -404,7 +406,13 @@ function Waveform() {
 
         {/* Main Content Area: Visualiser & Genre Map */}
         <div style={styles.mainArea}>
-          <div style={{ ...styles.topSection, flexDirection: isMobile ? 'column' : 'row' }}>
+          <div
+            style={{
+              ...styles.topSection,
+              flexDirection: isMobile ? 'column' : 'row',
+              borderBottom: genreMapReady ? styles.topSection.borderBottom : 'none',
+            }}
+          >
             {/* The "Sacred Space" - Visualiser */}
             <motion.section
               initial={skipIntro ? 'visible' : 'hidden'}
@@ -477,7 +485,8 @@ function Waveform() {
             initial={skipIntro ? 'visible' : 'hidden'}
             animate="visible"
             variants={bottomVariants}
-            style={styles.bottomSection}
+            style={{ ...styles.bottomSection, display: genreMapReady ? 'flex' : 'none' }}
+            aria-hidden={!genreMapReady}
           >
             <header style={styles.sectionHeader}>
               <span style={styles.sectionTitle}>Genre Map</span>
@@ -486,6 +495,7 @@ function Waveform() {
               <GenrePanelQuadrant
                 tracks={searchTracks}
                 onFilteredTracksChange={handleFilteredTracksChange}
+                onAvailabilityChange={setGenreMapReady}
                 accent={accent}
               />
             </QuadrantErrorBoundary>

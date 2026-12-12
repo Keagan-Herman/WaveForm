@@ -1,9 +1,8 @@
 import React from 'react'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useVisualiserStore } from '@/stores/visualiserStore'
 import { useUIStore } from '@/stores/uiStore'
-import { useAudioAnalyser } from '@/hooks/useAudioAnalyser'
 import { ArtistRipple } from '@/components/search/ArtistRipple'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
 import { getTrackCover, getTrackArtist, getTrackAlbum, isDeezerTrack } from '@/types/track'
@@ -11,72 +10,6 @@ import { usePreloadImage } from '@/hooks/usePreloadImage'
 
 interface NowPlayingProps {
   accent?: AlbumColour
-}
-
-function formatRank(rank: number): string {
-  if (rank >= 800_000) return 'Viral'
-  if (rank >= 500_000) return 'Popular'
-  if (rank >= 200_000) return 'Rising'
-  if (rank >= 50_000) return 'Known'
-  return 'Niche'
-}
-
-function NowPlayingOscilloscope({ accent }: { accent: string }) {
-  const canvasRef = React.useRef<HTMLCanvasElement>(null)
-  const smoothedData = React.useRef<Float32Array | null>(null)
-
-  const draw = React.useCallback(
-    (data: Uint8Array) => {
-      const canvas = canvasRef.current
-      if (!canvas) return
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-
-      const w = canvas.width
-      const h = canvas.height
-      ctx.clearRect(0, 0, w, h)
-
-      if (!smoothedData.current || smoothedData.current.length !== data.length) {
-        smoothedData.current = new Float32Array(data.length)
-      }
-
-      for (let i = 0; i < data.length; i++) {
-        smoothedData.current[i] += (data[i] - smoothedData.current[i]) * 0.35
-      }
-
-      ctx.beginPath()
-      ctx.strokeStyle = accent
-      ctx.lineWidth = 1
-      ctx.globalAlpha = 0.6
-
-      const sliceWidth = w / data.length
-      let x = 0
-
-      for (let i = 0; i < data.length; i++) {
-        const v = smoothedData.current[i] / 128.0
-        const y = (v / 2) * h
-        if (i === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
-        x += sliceWidth
-      }
-
-      ctx.stroke()
-    },
-    [accent]
-  )
-
-  const { start, stop } = useAudioAnalyser({ onWaveformData: draw })
-
-  React.useEffect(() => {
-    start()
-    return () => stop()
-  }, [start, stop])
-
-  return (
-    <div style={styles.miniScrutinizer}>
-      <canvas ref={canvasRef} width={100} height={30} style={{ opacity: 0.8 }} />
-    </div>
-  )
 }
 
 function NowPlayingProgress({ accent }: { accent: string }) {
@@ -189,66 +122,24 @@ export function NowPlaying({ accent: accentColour }: NowPlayingProps) {
             </motion.div>
           </ArtistRipple>
           <div style={styles.albumTitle}>{getTrackAlbum(currentTrack)}</div>
-        </div>
-      </div>
-
-      {/* Instrument readout */}
-      <div style={styles.techReadout}>
-        {/* STATUS — crossfades on play/pause */}
-        <div style={styles.readoutItem}>
-          <span style={styles.readoutLabel}>STATUS</span>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={isPlaying ? 'active' : 'standby'}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              style={{ ...styles.readoutValue, color: beat ? '#fff' : accent }}
-            >
-              {isPlaying ? 'ACTIVE' : 'STANDBY'}
-            </motion.span>
-          </AnimatePresence>
-        </div>
-
-        {/* TEMPO — micro-pulse on beat */}
-        <motion.div
-          animate={
-            beat && !prefersReducedMotion
-              ? { scale: [1, 1.02, 1], transition: { duration: 0.12, ease: 'easeOut' } }
-              : { scale: 1 }
-          }
-          style={styles.readoutItem}
-        >
-          <span style={styles.readoutLabel}>TEMPO</span>
-          <span
-            style={{
-              ...styles.readoutValue,
-              color: beat ? '#fff' : 'inherit',
-              transition: 'color 0.1s ease',
-            }}
-          >
-            {isPlaying ? `${Math.round(bpm)} BPM` : '—'}
-          </span>
-        </motion.div>
-
-        {releaseYear && (
-          <div style={styles.readoutItem}>
-            <span style={styles.readoutLabel}>YEAR</span>
-            <span style={styles.readoutValue}>{releaseYear}</span>
-          </div>
-        )}
-
-        {isDeezerTrack(currentTrack) && (
-          <div style={styles.readoutItem}>
-            <span style={styles.readoutLabel}>RANK</span>
-            <span style={styles.readoutValue}>{formatRank(currentTrack.rank)}</span>
-          </div>
-        )}
-
-        <div style={{ ...styles.readoutItem, marginTop: '0.5rem', alignItems: 'flex-end' }}>
-          <span style={styles.readoutLabel}>SIGNAL</span>
-          <NowPlayingOscilloscope accent={accent} />
+          {(isPlaying || releaseYear) && (
+            <div style={styles.metaLine}>
+              {isPlaying && (
+                <motion.span
+                  animate={
+                    beat && !prefersReducedMotion
+                      ? { opacity: [1, 0.55, 1], transition: { duration: 0.12, ease: 'easeOut' } }
+                      : { opacity: 1 }
+                  }
+                  style={{ color: accent }}
+                >
+                  {Math.round(bpm)} BPM
+                </motion.span>
+              )}
+              {isPlaying && releaseYear && <span style={styles.metaDot}>·</span>}
+              {releaseYear && <span>{releaseYear}</span>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -316,37 +207,18 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: '0.02em',
     marginTop: '0.25rem',
   },
-  techReadout: {
+  metaLine: {
     display: 'flex',
-    flexDirection: 'column',
-    gap: '0.6rem',
-    borderTop: '1px solid var(--border-color)',
-    padding: '1.25rem 0 0',
-  },
-  readoutItem: {
-    display: 'flex',
-    justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  readoutLabel: {
-    fontSize: '0.65rem',
-    textTransform: 'uppercase',
-    letterSpacing: '0.15em',
-    opacity: 0.45,
-    fontWeight: 700,
-  },
-  readoutValue: {
+    gap: '0.5rem',
+    marginTop: '0.75rem',
     fontSize: '0.65rem',
     fontFamily: 'var(--font-mono)',
-    fontWeight: 500,
+    letterSpacing: '0.1em',
+    opacity: 0.8,
   },
-  miniScrutinizer: {
-    height: '30px',
-    display: 'flex',
-    alignItems: 'center',
-    background: 'rgba(0,0,0,0.2)',
-    padding: '0 0.5rem',
-    borderRadius: '2px',
+  metaDot: {
+    opacity: 0.4,
   },
   scrubberContainer: {
     marginTop: 'auto',
