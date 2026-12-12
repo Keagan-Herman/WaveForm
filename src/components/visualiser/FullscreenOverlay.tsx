@@ -35,6 +35,7 @@ import { ButterchurnVisualiser, type ButterchurnHandle } from './ButterchurnVisu
 import { PresetInfoStrip } from './PresetInfoStrip'
 import { ButterchurnTexture } from './ButterchurnTexture'
 import { SceneDissolve } from './effects/SceneDissolve'
+import { FeedbackTrails } from './effects/FeedbackTrails'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useShareableURL } from '@/hooks/useShareableURL'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
@@ -84,6 +85,7 @@ function FullscreenScene({
   const filmGrainEnabled = useVisualiserStore(state => state.filmGrainEnabled)
   const dofEnabled = useVisualiserStore(state => state.dofEnabled)
   const multisamplingEnabled = useVisualiserStore(state => state.multisamplingEnabled)
+  const trailsEnabled = useVisualiserStore(state => state.trailsEnabled)
 
   const chromaOffset = useRef(new THREE.Vector2())
   // 1 on a beat, decaying to 0, so chromatic aberration pulses with the music instead of
@@ -196,6 +198,9 @@ function FullscreenScene({
         // below does the anti-aliasing for a fraction of the cost.
         <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
           {([] as React.ReactElement[]).concat(
+            // First, so the trails are built from the raw scene and everything after
+            // (bloom, tone mapping) applies on top of them
+            trailsEnabled ? [<FeedbackTrails key="trails" />] : [],
             bloomEnabled
               ? [
                   (
