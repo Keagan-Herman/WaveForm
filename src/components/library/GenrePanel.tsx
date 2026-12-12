@@ -32,11 +32,25 @@ interface GenrePanelProps {
   tracks: DeezerTrack[]
   width: number
   onFilteredTracksChange?: (trackIds: string[] | null) => void
+  /** Called with true once the graph has enough genres to be worth showing, false otherwise. */
+  onAvailabilityChange?: (available: boolean) => void
   accent?: AlbumColour
 }
 
-export function GenrePanel({ tracks, width, onFilteredTracksChange, accent }: GenrePanelProps) {
+export function GenrePanel({
+  tracks,
+  width,
+  onFilteredTracksChange,
+  onAvailabilityChange,
+  accent,
+}: GenrePanelProps) {
   const { graphData, isLoading } = useGenreGraph(tracks)
+  const hasEnoughGenres = graphData.nodes.length >= 3
+
+  // Report only settled results, so the map does not blink shut while a new search loads.
+  useEffect(() => {
+    if (!isLoading) onAvailabilityChange?.(hasEnoughGenres)
+  }, [isLoading, hasEnoughGenres, onAvailabilityChange])
   const [activeGenre, setActiveGenre] = useState<string | null>(null)
   const [isHovered, setIsHovered] = useState(false)
 
