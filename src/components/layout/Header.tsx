@@ -1,10 +1,8 @@
 import React from 'react'
 import { motion, type Variants } from 'framer-motion'
-import { useVisualiserStore, type VisualLayer } from '@/stores/visualiserStore'
+import { useVisualiserStore, VISUAL_LAYERS } from '@/stores/visualiserStore'
 import { useWindowWidth } from '@/hooks/useWindowWidth'
 import type { AlbumColour } from '@/hooks/useAlbumColour'
-
-const VISUAL_LAYERS: VisualLayer[] = ['Ambient', 'Energy', 'Minimal', 'Presets', 'Ember']
 
 interface HeaderProps {
   accent: AlbumColour
@@ -53,7 +51,7 @@ export function Header({
         </motion.h1>
       </div>
 
-      {/* 4-tab mode selector — desktop only */}
+      {/* Mode tabs, desktop only. They scroll sideways if the window is too narrow for all ten. */}
       {!isMobile && (
         <div style={styles.modeTabs} role="tablist" aria-label="Visual mode">
           {VISUAL_LAYERS.map(layer => (
@@ -104,7 +102,7 @@ export function Header({
             </button>
           )}
 
-          {/* Cycle visual mode — mobile only (desktop uses 4-tab selector above) */}
+          {/* Cycle visual mode — mobile only (desktop uses the tabs above) */}
           {isMobile && (
             <button
               onClick={cycleVisualLayer}
@@ -202,12 +200,16 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'stretch',
     height: '100%',
     gap: '0',
+    flex: '0 1 auto',
+    minWidth: 0,
+    overflowX: 'auto',
+    scrollbarWidth: 'none',
   },
   modeTab: {
     fontSize: '0.6rem',
     textTransform: 'uppercase',
     letterSpacing: '0.12em',
-    padding: '0 0.9rem',
+    padding: '0 0.7rem',
     background: 'none',
     border: 'none',
     borderBottom: '2px solid transparent',

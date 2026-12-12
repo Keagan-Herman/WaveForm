@@ -7,6 +7,10 @@ import { AudioOrb } from './AudioOrb'
 import { AudioTerrain } from './AudioTerrain'
 import { ParticleCrown } from './ParticleCrown'
 import { ParticleField } from '../library/ParticleField'
+import { Ridgelines } from './Ridgelines'
+import { SpectrogramFlyover } from './SpectrogramFlyover'
+import { WaveformTunnel } from './WaveformTunnel'
+import { AlbumDissolve } from './AlbumDissolve'
 
 /**
  * Compiles the shaders of every scene layer when the visualiser opens, so the first fade into
@@ -17,6 +21,9 @@ import { ParticleField } from '../library/ParticleField'
  * (compileAsync uses KHR_parallel_shader_compile where the browser has it), and unmounts the
  * copies once their programs are ready. three.js keys programs by shader source and settings,
  * so the real layers reuse the compiled programs later.
+ *
+ * Fluid is left out: its solver would start running in the hidden copy, and its passes are
+ * small programs that compile quickly on first use.
  *
  * The copies are never drawn: the group is invisible, so their geometry is never uploaded.
  * dispose={null} stops React Three Fiber disposing the copies' materials on unmount, because
@@ -61,6 +68,10 @@ export function ShaderWarmup({ accent }: { accent: AlbumColour }) {
         accent={accent.palette.accent}
         secondary={accent.palette.secondary}
       />
+      <Ridgelines accent={accent} />
+      <SpectrogramFlyover accent={accent} />
+      <WaveformTunnel accent={accent} />
+      <AlbumDissolve accent={accent} />
     </group>
   )
 }

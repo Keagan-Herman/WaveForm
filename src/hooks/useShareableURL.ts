@@ -1,10 +1,14 @@
 import { useCallback } from 'react'
 import { usePlayerStore } from '@/stores/playerStore'
-import { useVisualiserStore } from '@/stores/visualiserStore'
-import type { VisualLayer, QualityLevel } from '@/stores/visualiserStore'
+import {
+  useVisualiserStore,
+  VISUAL_LAYERS,
+  type VisualLayer,
+  type QualityLevel,
+} from '@/stores/visualiserStore'
 
 const VALID_QUALITIES: QualityLevel[] = ['Low', 'Medium', 'Epic']
-const VALID_LAYERS: VisualLayer[] = ['Ambient', 'Energy', 'Minimal', 'Presets', 'Ember']
+const VALID_LAYERS: readonly VisualLayer[] = VISUAL_LAYERS
 
 interface ShareParams {
   visualLayer: string

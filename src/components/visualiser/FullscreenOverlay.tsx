@@ -15,7 +15,7 @@ import {
 import { SMAAPreset, ToneMappingMode } from 'postprocessing'
 import { Environment, Lightformer } from '@react-three/drei'
 import { motion, AnimatePresence, useReducedMotion, useAnimate } from 'framer-motion'
-import { useVisualiserStore } from '@/stores/visualiserStore'
+import { useVisualiserStore, type VisualLayer } from '@/stores/visualiserStore'
 import { useSceneManager } from '@/hooks/useSceneManager'
 import { useAudioAnalyser } from '@/hooks/useAudioAnalyser'
 import { useWindowWidth } from '@/hooks/useWindowWidth'
@@ -31,6 +31,11 @@ import { AudioTerrain } from './AudioTerrain'
 import { ParticleCrown } from './ParticleCrown'
 import { SceneController } from './SceneController'
 import { ShaderWarmup } from './ShaderWarmup'
+import { Ridgelines } from './Ridgelines'
+import { SpectrogramFlyover } from './SpectrogramFlyover'
+import { WaveformTunnel } from './WaveformTunnel'
+import { AlbumDissolve } from './AlbumDissolve'
+import { FluidField } from './fluid/FluidField'
 import { ButterchurnVisualiser, type ButterchurnHandle } from './ButterchurnVisualiser'
 import { PresetInfoStrip } from './PresetInfoStrip'
 import { ButterchurnTexture } from './ButterchurnTexture'
@@ -46,6 +51,12 @@ import type { DeezerTrack } from '@/types/track'
 const BLOOM_THRESHOLD = 0.9
 /** How fast the beat pulse behind chromatic aberration fades, in seconds. */
 const BEAT_PULSE_DECAY_S = 0.12
+/** Modes that draw their own full-screen backdrop, so the nebula background is skipped. */
+const FULL_SCREEN_LAYERS: ReadonlySet<VisualLayer> = new Set<VisualLayer>([
+  'Ember',
+  'Tunnel',
+  'Fluid',
+])
 
 interface FullscreenOverlayProps {
   accent: AlbumColour
@@ -75,6 +86,11 @@ function FullscreenScene({
   const showAlbumGravity = useVisualiserStore(state => state.albumGravityOpacity > 0)
   const showPresets = useVisualiserStore(state => state.presetsOpacity > 0)
   const showEmberFlow = useVisualiserStore(state => state.emberFlowOpacity > 0)
+  const showRidgelines = useVisualiserStore(state => state.ridgelinesOpacity > 0)
+  const showFlyover = useVisualiserStore(state => state.flyoverOpacity > 0)
+  const showTunnel = useVisualiserStore(state => state.tunnelOpacity > 0)
+  const showFluid = useVisualiserStore(state => state.fluidOpacity > 0)
+  const showAlbumDissolve = useVisualiserStore(state => state.albumDissolveOpacity > 0)
 
   // FX state
   const bloomEnabled = useVisualiserStore(state => state.bloomEnabled)
@@ -143,8 +159,11 @@ function FullscreenScene({
     <>
       <SceneController />
       <color attach="background" args={[accent.palette.background]} />
-      {visualLayer !== 'Ember' && <FluidBackground accent={accent} />}
+      {/* Ember, Tunnel and Fluid paint the whole screen themselves */}
+      {!FULL_SCREEN_LAYERS.has(visualLayer) && <FluidBackground accent={accent} />}
       {showEmberFlow && <EmberFlow accent={accent} />}
+      {showTunnel && <WaveformTunnel accent={accent} />}
+      {showFluid && <FluidField accent={accent} />}
       <ambientLight intensity={0.5} />
       <pointLight position={[10, 10, 10]} intensity={1} />
 
@@ -190,6 +209,9 @@ function FullscreenScene({
       {showOrb && <AudioOrb ref={setOrb} accent={accent} />}
       {showParticles && <ParticleCrown accent={accent} />}
       {showTerrain && <AudioTerrain accent={accent} />}
+      {showRidgelines && <Ridgelines accent={accent} />}
+      {showFlyover && <SpectrogramFlyover accent={accent} />}
+      {showAlbumDissolve && <AlbumDissolve accent={accent} />}
 
       {showAlbumGravity && albumLayout.map(album => <AlbumMesh key={album.albumId} {...album} />)}
 

@@ -42,7 +42,49 @@ function createDedupedLocalStorage(): StateStorage {
   }
 }
 
-export type VisualLayer = 'Ambient' | 'Energy' | 'Minimal' | 'Presets' | 'Ember'
+/** Every visual mode, in the order the mode button and auto-cycle step through them. */
+export const VISUAL_LAYERS = [
+  'Ambient',
+  'Energy',
+  'Minimal',
+  'Presets',
+  'Ember',
+  'Ridgelines',
+  'Flyover',
+  'Tunnel',
+  'Fluid',
+  'Album',
+] as const
+export type VisualLayer = (typeof VISUAL_LAYERS)[number]
+
+/** Scene layers whose opacity the scene manager fades. Each has a <key>Opacity field. */
+export type LayerKey =
+  | 'orb'
+  | 'terrain'
+  | 'particles'
+  | 'presets'
+  | 'albumGravity'
+  | 'emberFlow'
+  | 'ridgelines'
+  | 'flyover'
+  | 'tunnel'
+  | 'fluid'
+  | 'albumDissolve'
+
+const LAYER_OPACITY_FIELD = {
+  orb: 'orbOpacity',
+  terrain: 'terrainOpacity',
+  particles: 'particlesOpacity',
+  presets: 'presetsOpacity',
+  albumGravity: 'albumGravityOpacity',
+  emberFlow: 'emberFlowOpacity',
+  ridgelines: 'ridgelinesOpacity',
+  flyover: 'flyoverOpacity',
+  tunnel: 'tunnelOpacity',
+  fluid: 'fluidOpacity',
+  albumDissolve: 'albumDissolveOpacity',
+} as const satisfies Record<LayerKey, string>
+type LayerOpacityField = (typeof LAYER_OPACITY_FIELD)[LayerKey]
 export type QualityLevel = 'Low' | 'Medium' | 'Epic'
 
 export interface ScenePresetSettings {
@@ -103,6 +145,11 @@ interface VisualiserStore {
   presetsOpacity: number
   albumGravityOpacity: number
   emberFlowOpacity: number
+  ridgelinesOpacity: number
+  flyoverOpacity: number
+  tunnelOpacity: number
+  fluidOpacity: number
+  albumDissolveOpacity: number
 
   // Post-Processing
   bloomEnabled: boolean
@@ -156,15 +203,8 @@ interface VisualiserStore {
   autoDowngrade: () => void
 
   // Layer controls
-  setLayerOpacity: (
-    layer: 'orb' | 'terrain' | 'particles' | 'presets' | 'albumGravity' | 'emberFlow',
-    opacity: number
-  ) => void
-  setAllLayerOpacities: (
-    opacities: Partial<
-      Record<'orb' | 'terrain' | 'particles' | 'presets' | 'albumGravity' | 'emberFlow', number>
-    >
-  ) => void
+  setLayerOpacity: (layer: LayerKey, opacity: number) => void
+  setAllLayerOpacities: (opacities: Partial<Record<LayerKey, number>>) => void
 
   // FX controls
   setFxEnabled: (fx: FxName, enabled: boolean) => void
@@ -202,6 +242,11 @@ export const useVisualiserStore = create<VisualiserStore>()(
         presetsOpacity: 0,
         albumGravityOpacity: 1,
         emberFlowOpacity: 0,
+        ridgelinesOpacity: 0,
+        flyoverOpacity: 0,
+        tunnelOpacity: 0,
+        fluidOpacity: 0,
+        albumDissolveOpacity: 0,
 
         bloomEnabled: true,
         bloomIntensity: 1.5,
@@ -268,10 +313,9 @@ export const useVisualiserStore = create<VisualiserStore>()(
           set({ visualLayer })
         },
         cycleVisualLayer: () => {
-          const layers: VisualLayer[] = ['Ambient', 'Energy', 'Minimal', 'Presets', 'Ember']
           const current = get().visualLayer
-          const nextIndex = (layers.indexOf(current) + 1) % layers.length
-          set({ visualLayer: layers[nextIndex] })
+          const nextIndex = (VISUAL_LAYERS.indexOf(current) + 1) % VISUAL_LAYERS.length
+          set({ visualLayer: VISUAL_LAYERS[nextIndex] })
         },
 
         setIsFullscreen: isFullscreen => set({ isFullscreen }),
@@ -288,37 +332,19 @@ export const useVisualiserStore = create<VisualiserStore>()(
         },
 
         setLayerOpacity: (layer, opacity) => {
-          switch (layer) {
-            case 'orb':
-              set({ orbOpacity: opacity })
-              break
-            case 'terrain':
-              set({ terrainOpacity: opacity })
-              break
-            case 'particles':
-              set({ particlesOpacity: opacity })
-              break
-            case 'presets':
-              set({ presetsOpacity: opacity })
-              break
-            case 'albumGravity':
-              set({ albumGravityOpacity: opacity })
-              break
-            case 'emberFlow':
-              set({ emberFlowOpacity: opacity })
-              break
-          }
+          const patch: Partial<Record<LayerOpacityField, number>> = {}
+          patch[LAYER_OPACITY_FIELD[layer]] = opacity
+          set(patch)
         },
 
         setAllLayerOpacities: opacities => {
-          const patch: Partial<VisualiserStore> = {}
-          if (opacities.orb !== undefined) patch.orbOpacity = opacities.orb
-          if (opacities.terrain !== undefined) patch.terrainOpacity = opacities.terrain
-          if (opacities.particles !== undefined) patch.particlesOpacity = opacities.particles
-          if (opacities.presets !== undefined) patch.presetsOpacity = opacities.presets
-          if (opacities.albumGravity !== undefined)
-            patch.albumGravityOpacity = opacities.albumGravity
-          if (opacities.emberFlow !== undefined) patch.emberFlowOpacity = opacities.emberFlow
+          const patch: Partial<Record<LayerOpacityField, number>> = {}
+          for (const key of Object.keys(opacities) as LayerKey[]) {
+            const value = opacities[key]
+            if (value !== undefined && key in LAYER_OPACITY_FIELD) {
+              patch[LAYER_OPACITY_FIELD[key]] = value
+            }
+          }
           set(patch)
         },
 
