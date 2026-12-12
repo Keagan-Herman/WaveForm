@@ -72,6 +72,14 @@ const vertexShader = /* glsl */ `
     return normalize(vec3(cx, cy, cz) + 1e-4);
   }
 
+  // ABC (Arnold-Beltrami-Childress) flow: a divergence-free swirl built from six trig calls.
+  // It stands in for the fine curl octaves, which cost 12 simplex evaluations per vertex.
+  vec3 abcFlow(vec3 p) {
+    vec3 s = sin(p);
+    vec3 c = cos(p);
+    return normalize(vec3(s.z + 0.8 * c.y, 0.9 * s.x + c.z, 0.8 * s.y + 0.9 * c.x) + 1e-4);
+  }
+
   void main() {
     // Time-phase drives the curl field — mids increase turbulence speed
     float turbSpeed = 0.050 + uMid * 0.26;
@@ -95,15 +103,16 @@ const vertexShader = /* glsl */ `
 
     // ── curl turbulence ───────────────────────────────────────────────────
     vec3 ns = aSeed * 1.3 + vec3(0.0, 0.0, t * 0.40);
-    // Two octaves: coarse structure + fine mid-range detail
-    vec3 flow = curl(ns) * 0.88 + curl(ns * 2.6 + 8.3) * 0.36;
+    // Two octaves: coarse curl structure + a cheap analytic swirl for the fine detail.
+    // Only the coarse octave pays for simplex noise (6 calls per vertex instead of 18).
+    vec3 flow = curl(ns) * 0.88 + abcFlow(ns * 2.6 + 8.3) * 0.36;
 
     // Turbulence amplitude scales with mids: quiet = laminar, loud = chaotic
     float turbAmp = reach * (0.16 + uMid * 0.55);
     vec3 pos = corePos + thermalLift + gravity + flow * turbAmp;
 
     // Treble micro-jitter at tips — high-freq scintillation, independent of main flow
-    pos += curl(ns * 6.5 + 21.0) * uTreble * aDistance * 0.60;
+    pos += abcFlow(ns * 6.5 + 21.0) * uTreble * aDistance * 0.60;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
 
