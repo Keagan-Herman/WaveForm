@@ -14,6 +14,7 @@ const ALL_OFF: Record<LayerKey, number> = {
   tunnel: 0,
   fluid: 0,
   albumDissolve: 0,
+  attractor: 0,
 }
 
 const SCENE_CONFIGS: Record<VisualLayer, Record<LayerKey, number>> = {
@@ -27,6 +28,7 @@ const SCENE_CONFIGS: Record<VisualLayer, Record<LayerKey, number>> = {
   Tunnel: { ...ALL_OFF, tunnel: 1 },
   Fluid: { ...ALL_OFF, fluid: 1 },
   Album: { ...ALL_OFF, albumDissolve: 1 },
+  Attractor: { ...ALL_OFF, attractor: 1 },
 }
 
 /** Fraction of the remaining distance covered per 60 fps frame (the original tuning). */

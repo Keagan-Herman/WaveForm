@@ -85,7 +85,15 @@ describe('visualiserStore', () => {
     expect(useVisualiserStore.getState().visualLayer).toBe('Presets')
     store.cycleVisualLayer()
     expect(useVisualiserStore.getState().visualLayer).toBe('Ember')
-    for (const next of ['Ridgelines', 'Flyover', 'Tunnel', 'Fluid', 'Album', 'Ambient']) {
+    for (const next of [
+      'Ridgelines',
+      'Flyover',
+      'Tunnel',
+      'Fluid',
+      'Album',
+      'Attractor',
+      'Ambient',
+    ]) {
       store.cycleVisualLayer()
       expect(useVisualiserStore.getState().visualLayer).toBe(next)
     }
@@ -136,5 +144,10 @@ describe('visualiserStore', () => {
     expect(state.albumDissolveOpacity).toBe(1)
     expect(state.fluidOpacity).toBe(0.7)
     expect(state.orbOpacity).toBe(1)
+  })
+
+  it('sets the attractor opacity by layer key', () => {
+    useVisualiserStore.getState().setLayerOpacity('attractor', 0.5)
+    expect(useVisualiserStore.getState().attractorOpacity).toBe(0.5)
   })
 })

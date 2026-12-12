@@ -22,8 +22,9 @@ import { AlbumDissolve } from './AlbumDissolve'
  * copies once their programs are ready. three.js keys programs by shader source and settings,
  * so the real layers reuse the compiled programs later.
  *
- * Fluid is left out: its solver would start running in the hidden copy, and its passes are
- * small programs that compile quickly on first use.
+ * Fluid and Attractor are left out: their simulations would start running in the hidden copy
+ * (Attractor's at up to a million particles), and their passes are small programs that
+ * compile quickly on first use.
  *
  * The copies are never drawn: the group is invisible, so their geometry is never uploaded.
  * dispose={null} stops React Three Fiber disposing the copies' materials on unmount, because
