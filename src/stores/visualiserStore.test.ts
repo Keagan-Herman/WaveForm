@@ -94,6 +94,7 @@ describe('visualiserStore', () => {
       'Attractor',
       'Tree',
       'Landscape',
+      'Skyline',
       'Ambient',
     ]) {
       store.cycleVisualLayer()
@@ -151,6 +152,8 @@ describe('visualiserStore', () => {
   it('sets the landscape opacity by layer key', () => {
     useVisualiserStore.getState().setLayerOpacity('songLandscape', 0.5)
     expect(useVisualiserStore.getState().songLandscapeOpacity).toBe(0.5)
+    useVisualiserStore.getState().setLayerOpacity('songSkyline', 0.5)
+    expect(useVisualiserStore.getState().songSkylineOpacity).toBe(0.5)
   })
 
   it('sets the tree opacity by layer key', () => {

@@ -17,6 +17,7 @@ const ALL_OFF: Record<LayerKey, number> = {
   attractor: 0,
   songTree: 0,
   songLandscape: 0,
+  songSkyline: 0,
 }
 
 const SCENE_CONFIGS: Record<VisualLayer, Record<LayerKey, number>> = {
@@ -33,6 +34,7 @@ const SCENE_CONFIGS: Record<VisualLayer, Record<LayerKey, number>> = {
   Attractor: { ...ALL_OFF, attractor: 1 },
   Tree: { ...ALL_OFF, songTree: 1 },
   Landscape: { ...ALL_OFF, songLandscape: 1 },
+  Skyline: { ...ALL_OFF, songSkyline: 1 },
 }
 
 /** Fraction of the remaining distance covered per 60 fps frame (the original tuning). */
