@@ -18,7 +18,7 @@ Waveform is a browser-based music player and visualiser built on the Deezer publ
 | --- | --- |
 | ![Ambient](src/assets/screenshots/fullscreen.png) | ![Energy](src/assets/screenshots/layer_energy.png) |
 
-**[Live Demo](https://waveform-music.vercel.app/)** · **[Technical Brief](#technical-achievements)**
+**[Live Demo](https://wave-form-seven.vercel.app/)** · **[Technical Brief](#technical-achievements)**
 
 ---
 

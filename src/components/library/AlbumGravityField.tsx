@@ -154,6 +154,7 @@ export function AlbumGravityField({ tracks, accent }: AlbumGravityFieldProps) {
           powerPreference: 'high-performance',
         }}
         style={{ background: 'transparent' }}
+        dpr={[1, 1.5]}
         frameloop="always"
       >
         <Scene layout={layout} accent={accent} />

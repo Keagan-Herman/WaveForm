@@ -125,7 +125,7 @@ function FullscreenScene({
 
       <Environment preset="night" />
 
-      {butterchurnCanvas && (
+      {butterchurnCanvas && presetsOpacity > 0 && (
         <ButterchurnTexture canvas={butterchurnCanvas} opacity={presetsOpacity} />
       )}
 
@@ -323,17 +323,11 @@ export function FullscreenOverlay({ accent, tracks }: FullscreenOverlayProps) {
       {isFullscreen && (
         <motion.div
           key="fullscreen"
-          initial={
-            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.1, filter: 'blur(20px)' }
-          }
-          animate={
-            prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1, filter: 'blur(0px)' }
-          }
-          exit={
-            prefersReducedMotion
-              ? { opacity: 0 }
-              : { opacity: 0, scale: 0.95, filter: 'blur(20px)' }
-          }
+          // No CSS blur here: filter on top of a full-screen WebGL canvas forces the
+          // browser to re-blur the whole frame every frame of the transition.
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.1 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
           transition={{ duration: prefersReducedMotion ? 0.15 : 0.8, ease: [0.16, 1, 0.3, 1] }}
           style={styles.overlay}
         >
@@ -358,6 +352,9 @@ export function FullscreenOverlay({ accent, tracks }: FullscreenOverlayProps) {
             <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
               <Canvas
                 camera={{ position: [0, 0, 8], fov: 60 }}
+                // Cap pixel ratio: R3F defaults to [1, 2], so on a 2x screen every
+                // full-screen shader ran on 4x the pixels.
+                dpr={quality === 'Epic' ? [1, 1.5] : quality === 'Medium' ? [1, 1.25] : 1}
                 gl={{
                   preserveDrawingBuffer: isRecording, // only pay this cost when recording
                   stencil: false,
@@ -693,7 +690,8 @@ function EnergyFlux({ accent }: { accent: string }) {
         if (fillRef.current) {
           // Smoother interpolation for "organic" feel
           smoothedPower.current += (bassPower - smoothedPower.current) * 0.2
-          fillRef.current.style.height = `${smoothedPower.current * 100}%`
+          // scaleY is composited; animating height forced a layout every frame
+          fillRef.current.style.transform = `scaleY(${smoothedPower.current})`
           fillRef.current.style.opacity = `${0.4 + smoothedPower.current * 0.6}`
 
           // Update history and draw sparkline
@@ -749,7 +747,7 @@ function EnergyFlux({ accent }: { accent: string }) {
               ...styles.fluxFill,
               background: `linear-gradient(to top, transparent, ${accent}33, ${accent}, #fff, #fff)`,
               boxShadow: `0 0 30px ${accent}44, 0 0 60px ${accent}22`,
-              transition: 'height 0.08s ease-out',
+              transition: 'transform 0.08s ease-out',
             }}
           />
         </div>
@@ -1183,10 +1181,13 @@ const styles: Record<string, React.CSSProperties> = {
   },
   fluxFill: {
     position: 'absolute',
+    top: 0,
     bottom: 0,
     left: 0,
     right: 0,
     borderRadius: '2px',
+    transform: 'scaleY(0)',
+    transformOrigin: 'bottom',
   },
   scrutinizer: {
     display: 'flex',

@@ -44,6 +44,15 @@ const SCENE_CONFIGS: Record<VisualLayer, Record<string, number>> = {
   },
 }
 
+type LayerKey = 'orb' | 'terrain' | 'particles' | 'presets' | 'albumGravity' | 'emberFlow'
+
+/** Fraction of the remaining distance covered per 60 fps frame (the original tuning). */
+const LERP_PER_FRAME = 0.02
+/** Below this distance a layer snaps to its target, so fades actually finish at 0 or 1. */
+const SNAP_EPSILON = 0.005
+/** Ignore long gaps (tab in background) so a fade doesn't jump to the end in one frame. */
+const MAX_DELTA_S = 0.1
+
 export function useSceneManager() {
   const autoCycle = useVisualiserStore(state => state.autoCycle)
   const visualLayer = useVisualiserStore(state => state.visualLayer)
@@ -52,6 +61,12 @@ export function useSceneManager() {
 
   const targetOpacities = useRef<Record<string, number>>(SCENE_CONFIGS[visualLayer])
   const currentOpacities = useRef<Record<string, number>>({ ...SCENE_CONFIGS[visualLayer] })
+
+  // The store's default opacities don't match any scene, so sync it to the starting
+  // scene once. Otherwise the first scene shows layers its config turns off.
+  useEffect(() => {
+    setAllLayerOpacities({ ...currentOpacities.current } as Partial<Record<LayerKey, number>>)
+  }, [setAllLayerOpacities])
 
   // Auto-cycle logic
   useEffect(() => {
@@ -72,39 +87,35 @@ export function useSceneManager() {
   // Smooth blending loop
   useEffect(() => {
     let frameId: number
+    let lastTime = performance.now()
 
-    const update = () => {
-      const lerpSpeed = 0.02
-      const updates: Record<string, number> = {}
+    const update = (now: number) => {
+      const deltaS = Math.min((now - lastTime) / 1000, MAX_DELTA_S)
+      lastTime = now
+      // Frame-rate independent version of "move 2% of the way each 60 fps frame"
+      const lerpAmount = 1 - Math.pow(1 - LERP_PER_FRAME, deltaS * 60)
+
+      const updates: Partial<Record<LayerKey, number>> = {}
       let hasChanges = false
 
-      Object.keys(targetOpacities.current).forEach(key => {
+      for (const key of Object.keys(targetOpacities.current)) {
         const target = targetOpacities.current[key]
         const current = currentOpacities.current[key]
+        if (current === target) continue
+
         const diff = target - current
-
-        if (Math.abs(diff) > 0.001) {
-          currentOpacities.current[key] += diff * lerpSpeed
-          updates[key] = currentOpacities.current[key]
-          hasChanges = true
-        }
-      })
-
-      if (hasChanges) {
-        setAllLayerOpacities(
-          updates as Partial<
-            Record<
-              'orb' | 'terrain' | 'particles' | 'presets' | 'albumGravity' | 'emberFlow',
-              number
-            >
-          >
-        )
+        const next = Math.abs(diff) <= SNAP_EPSILON ? target : current + diff * lerpAmount
+        currentOpacities.current[key] = next
+        updates[key as LayerKey] = next
+        hasChanges = true
       }
+
+      if (hasChanges) setAllLayerOpacities(updates)
 
       frameId = requestAnimationFrame(update)
     }
 
-    update()
+    frameId = requestAnimationFrame(update)
     return () => cancelAnimationFrame(frameId)
   }, [setAllLayerOpacities])
 }

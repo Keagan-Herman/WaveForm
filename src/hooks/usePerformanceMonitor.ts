@@ -1,53 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+
+const WINDOW_SIZE = 60
 
 /**
  * usePerformanceMonitor
  *
  * Tracks frame delta times to calculate a rolling average FPS.
- * Provides a callback when FPS falls below a threshold for a sustained period.
+ * Calls onDowngrade when FPS stays below the threshold for a sustained period.
+ *
+ * The rolling FPS lives in a ref, not React state. Setting state from the frame loop
+ * re-rendered the component that owns this hook (the App root) whenever the rounded
+ * FPS changed, which was most frames.
  */
 export function usePerformanceMonitor(
   threshold = 55,
   sustainedMs = 3000,
   onDowngrade?: () => void
 ) {
-  const frameTimes = useRef<number[]>([])
-  const lastFrameTime = useRef<number>(performance.now())
-  const [fps, setFps] = useState(60)
-  const lowFpsStart = useRef<number | null>(null)
+  const fpsRef = useRef(60)
 
   useEffect(() => {
     let animFrameId: number
+    // Fixed-size ring buffer with a running sum: no allocations or array shifts per frame
+    const deltas = new Float64Array(WINDOW_SIZE)
+    let count = 0
+    let index = 0
+    let sum = 0
+    let lastFrameTime = performance.now()
+    let lowFpsStart: number | null = null
 
-    const tick = () => {
-      const now = performance.now()
-      const delta = now - lastFrameTime.current
-      lastFrameTime.current = now
+    const tick = (now: number) => {
+      const delta = now - lastFrameTime
+      lastFrameTime = now
 
-      // Track last 60 frames
-      frameTimes.current.push(delta)
-      if (frameTimes.current.length > 60) {
-        frameTimes.current.shift()
-      }
+      sum += delta - deltas[index]
+      deltas[index] = delta
+      index = (index + 1) % WINDOW_SIZE
+      if (count < WINDOW_SIZE) count++
 
-      // Calculate average FPS
-      const avgDelta = frameTimes.current.reduce((a, b) => a + b, 0) / frameTimes.current.length
-      const currentFps = 1000 / avgDelta
+      if (count === WINDOW_SIZE) {
+        const currentFps = 1000 / (sum / WINDOW_SIZE)
+        fpsRef.current = currentFps
 
-      if (frameTimes.current.length === 60) {
-        setFps(Math.round(currentFps))
-
-        // Check if FPS is below threshold
         if (currentFps < threshold) {
-          if (lowFpsStart.current === null) {
-            lowFpsStart.current = now
-          } else if (now - lowFpsStart.current > sustainedMs) {
+          if (lowFpsStart === null) {
+            lowFpsStart = now
+          } else if (now - lowFpsStart > sustainedMs) {
             onDowngrade?.()
-            lowFpsStart.current = null // Reset after trigger
-            frameTimes.current = [] // Reset window
+            lowFpsStart = null
+            // Reset the window so the next decision uses frames at the new quality
+            deltas.fill(0)
+            count = 0
+            index = 0
+            sum = 0
           }
         } else {
-          lowFpsStart.current = null
+          lowFpsStart = null
         }
       }
 
@@ -58,5 +66,5 @@ export function usePerformanceMonitor(
     return () => cancelAnimationFrame(animFrameId)
   }, [threshold, sustainedMs, onDowngrade])
 
-  return fps
+  return fpsRef
 }

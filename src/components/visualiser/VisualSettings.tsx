@@ -1,5 +1,6 @@
 import React from 'react'
 import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion'
+import { useShallow } from 'zustand/react/shallow'
 import { useVisualiserStore, type QualityLevel } from '@/stores/visualiserStore'
 import { useWindowWidth } from '@/hooks/useWindowWidth'
 import { PresetManager } from './PresetManager'
@@ -27,7 +28,27 @@ export function VisualSettings() {
     setBloomIntensity,
     multisamplingEnabled,
     setMultisamplingEnabled,
-  } = useVisualiserStore()
+  } = useVisualiserStore(
+    // Select only what this panel uses. With no selector it re-rendered on every
+    // store change, which is every frame while audio plays.
+    useShallow(state => ({
+      quality: state.quality,
+      setQuality: state.setQuality,
+      autoCycle: state.autoCycle,
+      setAutoCycle: state.setAutoCycle,
+      bloomEnabled: state.bloomEnabled,
+      setFxEnabled: state.setFxEnabled,
+      godRaysEnabled: state.godRaysEnabled,
+      chromaticAberrationEnabled: state.chromaticAberrationEnabled,
+      vignetteEnabled: state.vignetteEnabled,
+      filmGrainEnabled: state.filmGrainEnabled,
+      dofEnabled: state.dofEnabled,
+      bloomIntensity: state.bloomIntensity,
+      setBloomIntensity: state.setBloomIntensity,
+      multisamplingEnabled: state.multisamplingEnabled,
+      setMultisamplingEnabled: state.setMultisamplingEnabled,
+    }))
+  )
 
   return (
     <AnimatePresence>

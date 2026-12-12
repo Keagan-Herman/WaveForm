@@ -252,6 +252,8 @@ function Waveform() {
   }, [restoreFromURL])
 
   const visualLayer = useVisualiserStore(state => state.visualLayer)
+  // The fullscreen overlay covers the dashboard, so its hero visualisers don't need to run.
+  const isFullscreen = useVisualiserStore(state => state.isFullscreen)
   const isPlaying = usePlayerStore(state => state.isPlaying)
   const currentTrack = usePlayerStore(state => state.currentTrack)
   const selectedArtistId = useUIStore(state => state.selectedArtistId)
@@ -415,7 +417,7 @@ function Waveform() {
                 accent={accent.hex}
               >
                 <AnimatePresence mode="wait" initial={false}>
-                  {isPlaying ? (
+                  {isFullscreen ? null : isPlaying ? (
                     <motion.div
                       key="active"
                       initial={{ opacity: 0 }}
